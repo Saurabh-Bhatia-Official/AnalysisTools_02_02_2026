@@ -1,0 +1,50 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/services/api_client.dart';
+import '../core/services/storage_service.dart';
+import 'analysis_repository.dart';
+import 'auth_repository.dart';
+import 'interview_repository.dart';
+import 'job_repository.dart';
+import 'profile_repository.dart';
+import 'progress_repository.dart';
+import 'resume_repository.dart';
+
+/// Overridden in [main] with initialized [SharedPreferences].
+final storageServiceProvider = Provider<StorageService>(
+  (ref) => StorageService(),
+);
+
+final apiClientProvider = Provider<ApiClient>(
+  (ref) => ApiClient(storageService: ref.watch(storageServiceProvider)),
+);
+
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(
+    apiClient: ref.watch(apiClientProvider),
+    storageService: ref.watch(storageServiceProvider),
+  ),
+);
+
+final resumeRepositoryProvider = Provider<ResumeRepository>(
+  (ref) => ResumeRepository(ref.watch(apiClientProvider)),
+);
+
+final analysisRepositoryProvider = Provider<AnalysisRepository>(
+  (ref) => AnalysisRepository(ref.watch(apiClientProvider)),
+);
+
+final jobRepositoryProvider = Provider<JobRepository>(
+  (ref) => JobRepository(ref.watch(apiClientProvider)),
+);
+
+final interviewRepositoryProvider = Provider<InterviewRepository>(
+  (ref) => InterviewRepository(ref.watch(apiClientProvider)),
+);
+
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => ProfileRepository(ref.watch(apiClientProvider)),
+);
+
+final progressRepositoryProvider = Provider<ProgressRepository>(
+  (ref) => ProgressRepository(ref.watch(apiClientProvider)),
+);
