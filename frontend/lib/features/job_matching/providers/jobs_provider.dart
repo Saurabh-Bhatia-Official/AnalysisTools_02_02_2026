@@ -1,0 +1,146 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/services/api_exception.dart';
+import '../../../models/job_listing.dart';
+import '../../../repositories/repositories_provider.dart';
+import '../../authentication/providers/auth_provider.dart';
+
+/// Filter parameters for matching jobs search.
+class JobFilterState {
+  const JobFilterState({
+    this.query = '',
+    this.location = '',
+    this.selectedSkills = const [],
+  });
+
+  final String query;
+  final String location;
+  final List<String> selectedSkills;
+
+  JobFilterState copyWith({
+    String? query,
+    String? location,
+    List<String>? selectedSkills,
+  }) {
+    return JobFilterState(
+      query: query ?? this.query,
+      location: location ?? this.location,
+      selectedSkills: selectedSkills ?? this.selectedSkills,
+    );
+  }
+}
+
+class JobFilterNotifier extends Notifier<JobFilterState> {
+  @override
+  JobFilterState build() => const JobFilterState();
+
+  void setQuery(String query) => state = state.copyWith(query: query);
+  void setLocation(String location) => state = state.copyWith(location: location);
+
+  void addSkill(String skill) {
+    final trimmed = skill.trim();
+    if (trimmed.isEmpty || state.selectedSkills.contains(trimmed)) return;
+    state = state.copyWith(
+      selectedSkills: [...state.selectedSkills, trimmed],
+    );
+  }
+
+  void removeSkill(String skill) {
+    state = state.copyWith(
+      selectedSkills: state.selectedSkills.where((s) => s != skill).toList(),
+    );
+  }
+
+  void clearAll() => state = const JobFilterState();
+}
+
+final jobFilterProvider = NotifierProvider<JobFilterNotifier, JobFilterState>(
+  JobFilterNotifier.new,
+);
+
+/// Manages matching job listings, save toggles, and applications.
+class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
+  @override
+  Future<List<JobListing>> build() async {
+    final session = ref.watch(authProvider).value;
+    if (session == null || !session.isAuthenticated) {
+      return const [];
+    }
+    final filter = ref.watch(jobFilterProvider);
+    return ref.read(jobRepositoryProvider).searchJobs(
+      query: filter.query,
+      location: filter.location,
+      skills: filter.selectedSkills,
+    );
+  }
+
+  Future<void> search() async {
+    final filter = ref.read(jobFilterProvider);
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(
+      () => ref.read(jobRepositoryProvider).searchJobs(
+        query: filter.query,
+        location: filter.location,
+        skills: filter.selectedSkills,
+      ),
+    );
+  }
+
+  Future<String?> toggleSave(String jobId) async {
+    try {
+      final updated = await ref.read(jobRepositoryProvider).toggleSaveJob(jobId);
+      final list = List<JobListing>.from(state.value ?? const []);
+      final idx = list.indexWhere((j) => j.id == jobId);
+      if (idx >= 0) {
+        list[idx] = updated;
+        state = AsyncValue.data(list);
+      }
+      ref.invalidate(savedJobsProvider);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> apply(String jobId, {String? resumeId}) async {
+    try {
+      final updated = await ref
+          .read(jobRepositoryProvider)
+          .applyToJob(jobId, resumeId: resumeId);
+      final list = List<JobListing>.from(state.value ?? const []);
+      final idx = list.indexWhere((j) => j.id == jobId);
+      if (idx >= 0) {
+        list[idx] = updated;
+        state = AsyncValue.data(list);
+      }
+      ref.invalidate(appliedJobsProvider);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+}
+
+final matchingJobsProvider =
+    AsyncNotifierProvider<MatchingJobsNotifier, List<JobListing>>(
+      MatchingJobsNotifier.new,
+    );
+
+final savedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
+  final session = ref.watch(authProvider).value;
+  if (session == null || !session.isAuthenticated) {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchSavedJobs();
+});
+
+final appliedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
+  final session = ref.watch(authProvider).value;
+  if (session == null || !session.isAuthenticated) {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchAppliedJobs();
+});
