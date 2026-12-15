@@ -9,6 +9,7 @@ import com.careerportal.app.model.User;
 import com.careerportal.app.repository.UserRepository;
 import com.careerportal.app.security.JwtService;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -20,6 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 @Service
 public class AuthService {
 
@@ -28,6 +32,9 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final JwtService jwtService;
+
+    @Value("${app.admin.invitation-code:}")
+    private String adminInvitationCode;
 
     public AuthService(
             UserRepository userRepository,
@@ -51,8 +58,7 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Email is already registered"
-            );
+                    "Email is already registered");
         }
 
         User user = new User();
@@ -60,51 +66,68 @@ public class AuthService {
         user.setName(request.getName().trim());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(Role.CANDIDATE);
+
+        // Assign role using invitation code
+        String invitationCode = request.getInvitationCode();
+
+        if (invitationCode == null || invitationCode.isBlank()) {
+
+            user.setRole(Role.CANDIDATE);
+
+        } else if (adminInvitationCode != null
+                && !adminInvitationCode.isBlank()
+                && MessageDigest.isEqual(
+                        invitationCode.getBytes(StandardCharsets.UTF_8),
+                        adminInvitationCode.getBytes(StandardCharsets.UTF_8))) {
+
+            user.setRole(Role.ADMIN);
+
+        } else {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Invalid admin invitation code");
+        }
 
         User savedUser = userRepository.save(user);
 
+        UserDetails userDetails =
+                userDetailsService.loadUserByUsername(email);
+
+        String token = jwtService.generateToken(userDetails);
+
         return new AuthResponse(
                 "Registration successful",
-                null,
+                token,
                 savedUser.getId(),
                 savedUser.getName(),
                 savedUser.getEmail(),
-                savedUser.getRole().name()
-        );
+                savedUser.getRole().name());
     }
 
     public AuthResponse login(LoginRequest request) {
 
         String email = request.getEmail().trim().toLowerCase();
 
-        // Verify email and password
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             email,
-                            request.getPassword()
-                    )
-            );
+                            request.getPassword()));
         } catch (AuthenticationException exception) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
-                    "Invalid email or password"
-            );
+                    "Invalid email or password");
         }
 
-        // Get user from database
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
-                        "Invalid email or password"
-                ));
+                        "Invalid email or password"));
 
-        // Load authenticated user details
         UserDetails userDetails =
                 userDetailsService.loadUserByUsername(email);
 
-        // Generate JWT token
         String token = jwtService.generateToken(userDetails);
 
         return new AuthResponse(
@@ -113,7 +136,6 @@ public class AuthService {
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                user.getRole().name()
-        );
+                user.getRole().name());
     }
 }

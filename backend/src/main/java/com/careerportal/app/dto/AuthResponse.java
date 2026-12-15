@@ -5,13 +5,9 @@ public class AuthResponse {
 
     private String message;
     private String token;
-    private Long userId;
-    private String name;
-    private String email;
-    private String role;
+    private UserData user;
 
-    public AuthResponse() {
-    }
+    public AuthResponse() {}
 
     public AuthResponse(
             String message,
@@ -23,10 +19,7 @@ public class AuthResponse {
 
         this.message = message;
         this.token = token;
-        this.userId = userId;
-        this.name = name;
-        this.email = email;
-        this.role = role;
+        this.user = new UserData(userId, name, email, role);
     }
 
     public String getMessage() {
@@ -37,19 +30,40 @@ public class AuthResponse {
         return token;
     }
 
-    public Long getUserId() {
-        return userId;
+    public UserData getUser() {
+        return user;
     }
 
-    public String getName() {
-        return name;
-    }
+    public static class UserData {
 
-    public String getEmail() {
-        return email;
-    }
+        private Long id;
+        private String fullName;
+        private String email;
+        private String role;
 
-    public String getRole() {
-        return role;
+        public UserData() {}
+
+        public UserData(Long id, String fullName, String email, String role) {
+            this.id = id;
+            this.fullName = fullName;
+            this.email = email;
+            this.role = role;
+        }
+
+        public Long getId() {
+            return id;
+        }
+
+        public String getFullName() {
+            return fullName;
+        }
+
+        public String getEmail() {
+            return email;
+        }
+
+        public String getRole() {
+            return role;
+        }
     }
 }
