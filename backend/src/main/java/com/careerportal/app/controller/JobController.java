@@ -2,7 +2,7 @@
 package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.JobRequest;
-import com.careerportal.app.model.Job;
+import com.careerportal.app.dto.JobResponse;
 import com.careerportal.app.service.JobService;
 
 import jakarta.validation.Valid;
@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -28,11 +29,11 @@ public class JobController {
         // Create a new job - ADMIN only
         @PostMapping
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<Job> createJob(
+        public ResponseEntity<JobResponse> createJob(
                         @Valid @RequestBody JobRequest request,
                         Authentication authentication) {
 
-                Job job = jobService.createJob(
+                JobResponse job = jobService.createJob(
                                 request,
                                 authentication.getName());
 
@@ -41,11 +42,11 @@ public class JobController {
 
         @PutMapping("/{jobId}/publish")
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<Job> publishJob(
+        public ResponseEntity<JobResponse> publishJob(
                         @PathVariable Long jobId,
                         Authentication authentication) {
 
-                Job job = jobService.publishJob(
+                JobResponse job = jobService.publishJob(
                                 jobId,
                                 authentication.getName());
 
@@ -54,14 +55,46 @@ public class JobController {
 
         @GetMapping("/published")
         @PreAuthorize("hasRole('CANDIDATE')")
-        public ResponseEntity<List<Job>> getPublishedJobs() {
-                return ResponseEntity.ok(jobService.getPublishedJobs());
+        public ResponseEntity<List<JobResponse>> getPublishedJobs(
+                        @RequestParam(required = false) Long resumeId,
+                        Authentication authentication) throws java.io.IOException {
+                return ResponseEntity.ok(
+                                jobService.getPublishedJobs(
+                                                authentication.getName(), resumeId));
+        }
+
+        @GetMapping("/saved")
+        @PreAuthorize("hasRole('CANDIDATE')")
+        public ResponseEntity<List<JobResponse>> getSavedJobs(
+                        @RequestParam(required = false) Long resumeId,
+                        Authentication authentication) throws IOException {
+                return ResponseEntity.ok(
+                                jobService.getSavedJobs(
+                                                authentication.getName(), resumeId));
+        }
+
+        @PostMapping("/{jobId}/save")
+        @PreAuthorize("hasRole('CANDIDATE')")
+        public ResponseEntity<JobResponse> saveJob(
+                        @PathVariable Long jobId,
+                        Authentication authentication) throws IOException {
+                return ResponseEntity.ok(
+                                jobService.saveJob(jobId, authentication.getName()));
+        }
+
+        @DeleteMapping("/{jobId}/save")
+        @PreAuthorize("hasRole('CANDIDATE')")
+        public ResponseEntity<Void> unsaveJob(
+                        @PathVariable Long jobId,
+                        Authentication authentication) {
+                jobService.unsaveJob(jobId, authentication.getName());
+                return ResponseEntity.noContent().build();
         }
 
         // ADMIN: Get all jobs created by logged-in ADMIN
         @GetMapping("/my-jobs")
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<List<Job>> getMyJobs(
+        public ResponseEntity<List<JobResponse>> getMyJobs(
                         Authentication authentication) {
 
                 return ResponseEntity.ok(
@@ -70,24 +103,26 @@ public class JobController {
 
         @GetMapping("/{jobId}")
         @PreAuthorize("hasAnyRole('ADMIN', 'CANDIDATE')")
-        public ResponseEntity<Job> getJobById(
+        public ResponseEntity<JobResponse> getJobById(
                         @PathVariable Long jobId,
-                        Authentication authentication) {
+                                @RequestParam(required = false) Long resumeId,
+                                Authentication authentication) throws IOException {
 
                 return ResponseEntity.ok(
                                 jobService.getJobById(
-                                                jobId,
-                                                authentication.getName()));
+                                                        jobId,
+                                                        authentication.getName(),
+                                                        resumeId));
         }
 
         @PutMapping("/{jobId}")
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<Job> updateJob(
+        public ResponseEntity<JobResponse> updateJob(
                         @PathVariable Long jobId,
                         @Valid @RequestBody JobRequest request,
                         Authentication authentication) {
 
-                Job updatedJob = jobService.updateJob(
+                JobResponse updatedJob = jobService.updateJob(
                                 jobId,
                                 request,
                                 authentication.getName());
@@ -97,31 +132,44 @@ public class JobController {
 
         @PutMapping("/{jobId}/close")
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<Job> closeJob(
+        public ResponseEntity<JobResponse> closeJob(
                         @PathVariable Long jobId,
                         Authentication authentication) {
 
-                Job job = jobService.closeJob(
+                JobResponse job = jobService.closeJob(
                                 jobId,
                                 authentication.getName());
 
                 return ResponseEntity.ok(job);
         }
 
+        @DeleteMapping("/{jobId}")
+        @PreAuthorize("hasRole('ADMIN')")
+        public ResponseEntity<Void> deleteJob(
+                        @PathVariable Long jobId,
+                        Authentication authentication) {
+                jobService.deleteJob(jobId, authentication.getName());
+                return ResponseEntity.noContent().build();
+        }
+
         @GetMapping("/search")
         @PreAuthorize("hasRole('CANDIDATE')")
-        public ResponseEntity<List<Job>> searchJobs(
+        public ResponseEntity<List<JobResponse>> searchJobs(
                         @RequestParam(required = false) String keyword,
                         @RequestParam(required = false) String location,
                         @RequestParam(required = false) String employmentType,
                         @RequestParam(required = false) String experienceLevel,
-                        Authentication authentication) {
+                        @RequestParam(required = false) List<String> skills,
+                        @RequestParam(required = false) Long resumeId,
+                        Authentication authentication) throws IOException {
 
-                List<Job> jobs = jobService.searchJobs(
+                List<JobResponse> jobs = jobService.searchJobs(
                                 keyword,
                                 location,
                                 employmentType,
                                 experienceLevel,
+                                skills,
+                                resumeId,
                                 authentication.getName());
 
                 return ResponseEntity.ok(jobs);

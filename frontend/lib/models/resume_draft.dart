@@ -12,6 +12,7 @@ class ResumeDraft {
     this.skills = const [],
     this.experiences = const [],
     this.education = const [],
+    this.projects = const [],
   });
 
   final String fullName;
@@ -23,15 +24,19 @@ class ResumeDraft {
   final List<String> skills;
   final List<ExperienceItem> experiences;
   final List<EducationItem> education;
+  final List<ResumeProject> projects;
 
   bool get isEmpty =>
       fullName.trim().isEmpty &&
       targetRole.trim().isEmpty &&
       email.trim().isEmpty &&
+      phone.trim().isEmpty &&
+      location.trim().isEmpty &&
       summary.trim().isEmpty &&
       skills.isEmpty &&
       experiences.isEmpty &&
-      education.isEmpty;
+      education.isEmpty &&
+      projects.isEmpty;
 
   factory ResumeDraft.fromJson(Map<String, dynamic> json) {
     return ResumeDraft(
@@ -52,6 +57,10 @@ class ResumeDraft {
           .whereType<Map<String, dynamic>>()
           .map(EducationItem.fromJson)
           .toList(),
+      projects: (json['projects'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(ResumeProject.fromJson)
+          .toList(),
     );
   }
 
@@ -65,6 +74,7 @@ class ResumeDraft {
     'skills': skills,
     'experiences': experiences.map((e) => e.toJson()).toList(),
     'education': education.map((e) => e.toJson()).toList(),
+    'projects': projects.map((project) => project.toJson()).toList(),
   };
 
   ResumeDraft copyWith({
@@ -77,6 +87,7 @@ class ResumeDraft {
     List<String>? skills,
     List<ExperienceItem>? experiences,
     List<EducationItem>? education,
+    List<ResumeProject>? projects,
   }) {
     return ResumeDraft(
       fullName: fullName ?? this.fullName,
@@ -88,6 +99,43 @@ class ResumeDraft {
       skills: skills ?? this.skills,
       experiences: experiences ?? this.experiences,
       education: education ?? this.education,
+      projects: projects ?? this.projects,
     );
   }
+}
+
+class ResumeProject {
+  const ResumeProject({
+    required this.name,
+    this.role = '',
+    this.period = '',
+    this.description = '',
+    this.technologies = const [],
+  });
+
+  final String name;
+  final String role;
+  final String period;
+  final String description;
+  final List<String> technologies;
+
+  factory ResumeProject.fromJson(Map<String, dynamic> json) {
+    return ResumeProject(
+      name: json['name']?.toString() ?? '',
+      role: json['role']?.toString() ?? '',
+      period: json['period']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      technologies: (json['technologies'] as List<dynamic>? ?? [])
+          .map((item) => item.toString())
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'role': role,
+    'period': period,
+    'description': description,
+    'technologies': technologies,
+  };
 }

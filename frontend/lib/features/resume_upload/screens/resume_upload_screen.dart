@@ -10,7 +10,6 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/section_header.dart';
-import '../../resume_analysis/providers/analysis_provider.dart';
 import '../providers/resume_provider.dart';
 
 /// Module 2: Resume Upload interface with desktop drag-and-drop and mobile file picker.
@@ -27,7 +26,7 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
   Future<void> _pickFile() async {
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['pdf', 'doc', 'docx'],
+      allowedExtensions: const ['pdf', 'docx'],
       withData: true,
     );
     if (result == null || result.files.isEmpty) return;
@@ -66,10 +65,7 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
     if (uploaded == null || !mounted) return;
 
     if (runAnalysis) {
-      await ref.read(analysisProvider.notifier).analyzeResume(uploaded.id);
-      if (mounted) {
-        context.go(AppRoutes.analysis);
-      }
+      context.go(AppRoutes.analysis, extra: uploaded.id);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${uploaded.fileName} uploaded successfully.')),
@@ -97,7 +93,7 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
             title: uploadState.replacingResumeId != null
                 ? 'Replace Resume Document'
                 : 'Upload Your Resume',
-            subtitle: 'Upload a resume to keep it on file or optionally analyze it for a specific job. PDF, DOC, and DOCX up to 5 MB.',
+            subtitle: 'Upload a resume to keep it on file or optionally analyze it for a specific job. PDF and DOCX up to 5 MB.',
             trailing: OutlinedButton.icon(
               onPressed: () => context.go(AppRoutes.myResumes),
               icon: const Icon(Icons.folder_open_outlined, size: 18),
@@ -166,7 +162,7 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Accepts .pdf, .doc, and .docx up to 5 MB',
+                                  'Accepts .pdf and .docx up to 5 MB',
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
@@ -389,7 +385,7 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
                     const _ChecklistRow(
                       icon: Icons.picture_as_pdf_outlined,
                       title: 'ATS-Friendly Format',
-                      subtitle: 'Use standard PDF, DOC, or DOCX documents without flattened images.',
+                      subtitle: 'Use standard PDF or DOCX documents without flattened images.',
                     ),
                     const SizedBox(height: 12),
                     const _ChecklistRow(

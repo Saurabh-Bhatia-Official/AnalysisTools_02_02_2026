@@ -143,7 +143,22 @@ public class AIAnalysisPdfService {
             }
 
             for (JsonNode item : items) {
-                writeWrapped("- " + item.asText(), regular, 10);
+                String text;
+                if (item.isObject()) {
+                    String title = item.path("title").asText(
+                            item.path("name").asText(""));
+                    String description = item.path("description").asText("");
+                    text = description.isBlank()
+                            ? title
+                            : title.isBlank()
+                                    ? description
+                                    : title + ": " + description;
+                } else {
+                    text = item.asText("");
+                }
+                if (!text.isBlank()) {
+                    writeWrapped("- " + text, regular, 10);
+                }
             }
 
             space();

@@ -22,13 +22,12 @@ class JobDetailsScreen extends ConsumerStatefulWidget {
 class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
   bool _isApplying = false;
   bool _isSaving = false;
-  late bool _isSaved;
+  bool? _savedOverride;
   late bool _isApplied;
 
   @override
   void initState() {
     super.initState();
-    _isSaved = widget.job?.isSaved ?? false;
     _isApplied = widget.job?.isApplied ?? false;
   }
 
@@ -48,14 +47,15 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
   }
 
   Future<void> _toggleSave(JobListing job) async {
+    final wasSaved = _savedOverride ?? job.isSaved;
     setState(() => _isSaving = true);
     final error = await ref
         .read(matchingJobsProvider.notifier)
-        .toggleSave(job.id);
+        .toggleSave(job.id, currentlySaved: wasSaved);
     if (!mounted) return;
     setState(() {
       _isSaving = false;
-      if (error == null) _isSaved = !_isSaved;
+      if (error == null) _savedOverride = !wasSaved;
     });
     if (error != null) {
       ScaffoldMessenger.of(context)
@@ -65,9 +65,9 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final initialJob = widget.job;
     final padding = Responsive.pagePadding(context);
-    final job = widget.job;
-    if (job == null) {
+    if (initialJob == null) {
       return SingleChildScrollView(
         padding: padding,
         child: EmptyStateView(
@@ -80,11 +80,49 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
       );
     }
 
+    return ref
+        .watch(jobDetailsProvider(initialJob.id))
+        .when(
+          loading: () =>
+              _buildJobDetails(context, initialJob, padding, isLoading: true),
+          error: (error, _) => _buildJobDetails(
+            context,
+            initialJob,
+            padding,
+            detailsError: error.toString(),
+          ),
+          data: (job) => _buildJobDetails(context, job, padding),
+        );
+  }
+
+  Widget _buildJobDetails(
+    BuildContext context,
+    JobListing job,
+    EdgeInsets padding, {
+    bool isLoading = false,
+    String? detailsError,
+  }) {
+    final isSaved = _savedOverride ?? job.isSaved;
     return SingleChildScrollView(
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isLoading) const LinearProgressIndicator(),
+          if (detailsError != null)
+            AppCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('Unable to refresh job details: $detailsError'),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.invalidate(jobDetailsProvider(job.id)),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           TextButton.icon(
             onPressed: () {
               if (context.canPop()) {
@@ -279,7 +317,7 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                   runSpacing: 10,
                   children: [
                     FilledButton.icon(
-                      onPressed: _isApplying || _isApplied
+                      onPressed: _isApplying || _isApplied || job.isApplied
                           ? null
                           : () => _apply(job),
                       icon: _isApplying
@@ -292,13 +330,13 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                               ),
                             )
                           : Icon(
-                              _isApplied
+                              _isApplied || job.isApplied
                                   ? Icons.check_rounded
                                   : Icons.send_rounded,
                               size: 18,
                             ),
                       label: Text(
-                        _isApplied
+                        _isApplied || job.isApplied
                             ? 'Applied'
                             : _isApplying
                             ? 'Applying...'
@@ -308,12 +346,12 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                     OutlinedButton.icon(
                       onPressed: _isSaving ? null : () => _toggleSave(job),
                       icon: Icon(
-                        _isSaved
+                        isSaved
                             ? Icons.bookmark_rounded
                             : Icons.bookmark_outline_rounded,
                         size: 18,
                       ),
-                      label: Text(_isSaved ? 'Saved' : 'Save Job'),
+                      label: Text(isSaved ? 'Saved' : 'Save Job'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () =>

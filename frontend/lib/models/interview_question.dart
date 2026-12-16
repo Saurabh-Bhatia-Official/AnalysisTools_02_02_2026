@@ -32,22 +32,38 @@ class InterviewQuestion {
   final String? sampleApproach;
 
   factory InterviewQuestion.fromJson(Map<String, dynamic> json) {
-    final rawCategory = json['category']?.toString().toLowerCase() ?? 'top';
+    final id = json['id']?.toString().trim() ?? '';
+    final question = json['question']?.toString().trim() ?? '';
+    if (id.isEmpty || question.isEmpty) {
+      throw const FormatException(
+        'Interview question is missing required fields.',
+      );
+    }
+
+    final rawCategory = json['category']?.toString().toLowerCase() ?? '';
     final category = switch (rawCategory) {
       'technical' => InterviewQuestionCategory.technical,
       'hr' => InterviewQuestionCategory.hr,
-      'rolebased' || 'role_based' || 'role-based' =>
-        InterviewQuestionCategory.roleBased,
-      _ => InterviewQuestionCategory.top,
+      'rolebased' ||
+      'role_based' ||
+      'role-based' => InterviewQuestionCategory.roleBased,
+      'top' => InterviewQuestionCategory.top,
+      _ => throw const FormatException(
+        'Interview question has an invalid category.',
+      ),
     };
+    final rawKeyPoints = json['keyPoints'];
+    if (rawKeyPoints != null && rawKeyPoints is! List) {
+      throw const FormatException('Interview question key points are invalid.');
+    }
 
     return InterviewQuestion(
-      id: json['id']?.toString() ?? '',
+      id: id,
       category: category,
-      question: json['question']?.toString() ?? '',
-      role: json['role']?.toString(),
+      question: question,
+      role: (json['role'] ?? json['jobTitle'])?.toString(),
       difficulty: json['difficulty']?.toString() ?? 'Intermediate',
-      keyPoints: (json['keyPoints'] as List<dynamic>? ?? [])
+      keyPoints: (rawKeyPoints as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
       sampleApproach: json['sampleApproach']?.toString(),

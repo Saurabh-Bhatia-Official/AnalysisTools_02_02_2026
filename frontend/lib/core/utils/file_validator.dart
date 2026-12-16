@@ -19,7 +19,7 @@ class FileValidationResult {
   final int sizeBytes;
 }
 
-/// Validates resume file extensions (PDF, DOC, DOCX) and max file size (5 MB).
+/// Validates resume file extensions (PDF, DOCX) and max file size (5 MB).
 abstract final class FileValidator {
   static FileValidationResult validateResumeFile({
     required String fileName,
@@ -33,14 +33,14 @@ abstract final class FileValidator {
     final dotIndex = trimmed.lastIndexOf('.');
     if (dotIndex == -1 || dotIndex == trimmed.length - 1) {
       return const FileValidationResult.invalid(
-        'Unsupported file format. Please upload a PDF, DOC, or DOCX file.',
+        'Unsupported file format. Please upload a PDF or DOCX file.',
       );
     }
 
     final ext = trimmed.substring(dotIndex + 1).toLowerCase();
     if (!AppConstants.allowedResumeExtensions.contains(ext)) {
       return FileValidationResult.invalid(
-        'Unsupported ".$ext" file. Only PDF, DOC, and DOCX files are allowed.',
+        'Unsupported ".$ext" file. Only PDF and DOCX files are allowed.',
       );
     }
 

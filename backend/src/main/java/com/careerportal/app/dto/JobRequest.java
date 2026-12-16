@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class JobRequest {
 
     @NotBlank(message = "Job title is required")
@@ -31,7 +34,8 @@ public class JobRequest {
     @PositiveOrZero(message = "Maximum salary cannot be negative")
     private Double salaryMax;
 
-    private String requiredSkills;
+    private List<@NotBlank(message = "Required skills cannot contain blank values") String> requiredSkills =
+            new ArrayList<>();
 
     public String getTitle() {
         return title;
@@ -97,11 +101,13 @@ public class JobRequest {
         this.salaryMax = salaryMax;
     }
 
-    public String getRequiredSkills() {
+    public List<String> getRequiredSkills() {
         return requiredSkills;
     }
 
-    public void setRequiredSkills(String requiredSkills) {
-        this.requiredSkills = requiredSkills;
+    public void setRequiredSkills(List<String> requiredSkills) {
+        this.requiredSkills = requiredSkills == null
+                ? new ArrayList<>()
+                : new ArrayList<>(requiredSkills);
     }
 }

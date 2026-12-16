@@ -15,9 +15,14 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
@@ -54,11 +59,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-                System.out.println("Logged-in Email: " + email);
-
-                System.out.println("User Authorities: " +
-                        userDetails.getAuthorities());
-
                 if (jwtService.isTokenValid(token, userDetails)) {
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -72,11 +72,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     SecurityContextHolder.getContext()
                             .setAuthentication(authentication);
+                } else {
+                    logger.warn(
+                            "JWT validation rejected {} {}: token expired or subject does not match",
+                            request.getMethod(),
+                            request.getRequestURI());
                 }
             }
 
         } catch (RuntimeException exception) {
             SecurityContextHolder.clearContext();
+            logger.warn(
+                    "JWT authentication failed for {} {} ({})",
+                    request.getMethod(),
+                    request.getRequestURI(),
+                    exception.getClass().getSimpleName());
         }
 
         filterChain.doFilter(request, response);

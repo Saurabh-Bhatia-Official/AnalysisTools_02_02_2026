@@ -5,11 +5,13 @@ import 'package:frontend/app.dart';
 import 'package:frontend/core/constants/app_constants.dart';
 import 'package:frontend/core/services/storage_service.dart';
 import 'package:frontend/core/utils/file_validator.dart';
+import 'package:frontend/core/widgets/app_shell.dart';
 import 'package:frontend/features/analysis_results/screens/analysis_results_screen.dart';
 import 'package:frontend/features/job_matching/providers/jobs_provider.dart';
 import 'package:frontend/features/job_matching/screens/matching_jobs_screen.dart';
 import 'package:frontend/features/progress_tracking/providers/progress_provider.dart';
 import 'package:frontend/features/progress_tracking/screens/progress_tracking_screen.dart';
+import 'package:frontend/features/progress_tracking/widgets/monthly_progress_chart.dart';
 import 'package:frontend/features/resume_analysis/providers/analysis_provider.dart';
 import 'package:frontend/features/resume_upload/providers/resume_provider.dart';
 import 'package:frontend/models/job_listing.dart';
@@ -38,13 +40,62 @@ class _StubProgressNotifier extends ProgressNotifier {
   Future<ProgressSnapshot> build() async => _snapshot;
 }
 
+Future<void> _tapSidebarItem(WidgetTester tester, String label) async {
+  final shell = find.byType(AppShell);
+  final sidebarItem = find
+      .descendant(of: shell, matching: find.text(label))
+      .first;
+  final sidebarScrollable = find
+      .descendant(of: shell, matching: find.byType(Scrollable))
+      .first;
+
+  await tester.scrollUntilVisible(
+    sidebarItem,
+    180,
+    scrollable: sidebarScrollable,
+  );
+  await tester.tap(sidebarItem);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets(
+    'shows monthly interview activity without rendering a missing ATS score as zero',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: MonthlyProgressChart(
+              metrics: [
+                MonthlyProgressPoint(
+                  monthLabel: 'Dec 2026',
+                  averageAtsScore: null,
+                  applicationsCount: 1,
+                  interviewsCount: 2,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.text('No ATS scores recorded for these months.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Dec 2026 · 1 applications · 2 interview evaluations'),
+        findsOneWidget,
+      );
+    },
+  );
+
   group('FileValidator', () {
-    test('accepts valid PDF, DOC, and DOCX files under 5 MB', () {
-      for (final ext in ['pdf', 'doc', 'docx']) {
+    test('accepts valid PDF and DOCX files up to 5 MB', () {
+      for (final ext in ['pdf', 'docx']) {
         final result = FileValidator.validateResumeFile(
           fileName: 'candidate_resume.$ext',
-          sizeBytes: 1024 * 512,
+          sizeBytes: AppConstants.maxResumeSizeBytes,
         );
         expect(result.isValid, isTrue);
         expect(result.extension, ext);
@@ -52,6 +103,13 @@ void main() {
     });
 
     test('rejects unsupported extensions and files over 5 MB', () {
+      final unsupportedDoc = FileValidator.validateResumeFile(
+        fileName: 'resume.doc',
+        sizeBytes: 1024,
+      );
+      expect(unsupportedDoc.isValid, isFalse);
+      expect(unsupportedDoc.errorMessage, contains('PDF and DOCX'));
+
       final badExt = FileValidator.validateResumeFile(
         fileName: 'notes.txt',
         sizeBytes: 1024,
@@ -113,10 +171,9 @@ void main() {
         final container = ProviderScope.containerOf(
           tester.element(find.text('Upload Your Resume')),
         );
-        container.read(resumeUploadProvider.notifier).selectFile(
-              fileName: 'sample.pdf',
-              sizeBytes: 2048,
-            );
+        container
+            .read(resumeUploadProvider.notifier)
+            .selectFile(fileName: 'sample.pdf', sizeBytes: 2048);
         await tester.pumpAndSettle();
         expect(find.text('sample.pdf'), findsOneWidget);
 
@@ -124,27 +181,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('sample.pdf'), findsNothing);
 
-        await tester.tap(find.text('Matching Jobs').first);
-        await tester.pumpAndSettle();
+        await _tapSidebarItem(tester, 'Matching Jobs');
         expect(find.text('No Matching Jobs Available'), findsOneWidget);
 
-        await tester.tap(find.text('Interview Prep').first);
-        await tester.pumpAndSettle();
+        await _tapSidebarItem(tester, 'Interview Prep');
         expect(find.text('Interview Questions'), findsOneWidget);
         await tester.tap(find.text('Resume Builder'));
         await tester.pumpAndSettle();
         expect(find.text('Resume Builder Form'), findsOneWidget);
 
-        await tester.tap(find.text('Track Progress').first);
-        await tester.pumpAndSettle();
+        await _tapSidebarItem(tester, 'Track Progress');
         expect(find.text('No Progress History Recorded Yet'), findsOneWidget);
 
-        await tester.tap(find.text('Profile').first);
-        await tester.pumpAndSettle();
+        await _tapSidebarItem(tester, 'Profile');
         expect(find.text('Sign In to Load Your Profile'), findsOneWidget);
 
-        await tester.tap(find.text('Settings').first);
-        await tester.pumpAndSettle();
+        await _tapSidebarItem(tester, 'Settings');
         expect(find.text('Backend API Configuration'), findsOneWidget);
       },
     );
@@ -215,6 +267,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: const ValueKey('analysis-provider-scope'),
             overrides: [
               analysisProvider.overrideWith(
                 () => _StubAnalysisNotifier(testAnalysis),
@@ -256,12 +309,15 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: const ValueKey('jobs-provider-scope'),
             overrides: [
               matchingJobsProvider.overrideWith(
                 () => _StubJobsNotifier(testJobs),
               ),
             ],
-            child: const MaterialApp(home: Scaffold(body: MatchingJobsScreen())),
+            child: const MaterialApp(
+              home: Scaffold(body: MatchingJobsScreen()),
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -294,6 +350,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: const ValueKey('progress-provider-scope'),
             overrides: [
               progressProvider.overrideWith(
                 () => _StubProgressNotifier(testProgress),

@@ -8,6 +8,11 @@ public class DashboardResponse {
     private long totalJobs;
     private long publishedJobs;
     private long totalApplications;
+    private long totalResumes;
+    private long appliedJobs;
+    private long savedJobs;
+    private Double latestAtsScore;
+    private Double averageMatchScore;
 
     private long pendingApplications;
     private long shortlistedApplications;
@@ -55,6 +60,46 @@ public class DashboardResponse {
 
     public void setTotalApplications(long totalApplications) {
         this.totalApplications = totalApplications;
+    }
+
+    public long getTotalResumes() {
+        return totalResumes;
+    }
+
+    public void setTotalResumes(long totalResumes) {
+        this.totalResumes = totalResumes;
+    }
+
+    public long getAppliedJobs() {
+        return appliedJobs;
+    }
+
+    public void setAppliedJobs(long appliedJobs) {
+        this.appliedJobs = appliedJobs;
+    }
+
+    public long getSavedJobs() {
+        return savedJobs;
+    }
+
+    public void setSavedJobs(long savedJobs) {
+        this.savedJobs = savedJobs;
+    }
+
+    public Double getLatestAtsScore() {
+        return latestAtsScore;
+    }
+
+    public void setLatestAtsScore(Double latestAtsScore) {
+        this.latestAtsScore = latestAtsScore;
+    }
+
+    public Double getAverageMatchScore() {
+        return averageMatchScore;
+    }
+
+    public void setAverageMatchScore(Double averageMatchScore) {
+        this.averageMatchScore = averageMatchScore;
     }
 
     public long getPendingApplications() {

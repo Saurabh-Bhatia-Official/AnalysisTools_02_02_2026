@@ -4,11 +4,54 @@ abstract final class AppConstants {
   static const String appSubtitle =
       'Job Portal with Job-Specific AI Resume Analyzer';
 
-  static const String defaultApiBaseUrl = 'http://localhost:8080/api/v1';
+  static const String appEnvironment = String.fromEnvironment(
+    'APP_ENV',
+    defaultValue: 'development',
+  );
+  static const String configuredApiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+  );
+  static bool get isProduction =>
+      appEnvironment.toLowerCase() == 'production' ||
+      appEnvironment.toLowerCase() == 'prod';
+
+  static String get defaultApiBaseUrl {
+    final configuredUrl = configuredApiBaseUrl.trim();
+    if (configuredUrl.isEmpty && isProduction) {
+      throw StateError(
+        'Production builds require API_BASE_URL configured with HTTPS.',
+      );
+    }
+    return normalizeApiBaseUrl(
+      configuredUrl.isEmpty ? 'http://localhost:8080/api' : configuredUrl,
+      production: isProduction,
+    );
+  }
+
+  static String normalizeApiBaseUrl(String value, {bool? production}) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        !{'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw const FormatException(
+        'API base URL must be an absolute HTTP(S) URL without credentials, query, or fragment.',
+      );
+    }
+    if ((production ?? isProduction) && uri.scheme.toLowerCase() != 'https') {
+      throw const FormatException('Production API base URLs must use HTTPS.');
+    }
+
+    final path = uri.path.replaceAll(RegExp(r'/+$'), '');
+    return uri.replace(path: path).toString();
+  }
 
   // Resume upload validation constraints
   static const int maxResumeSizeBytes = 5 * 1024 * 1024; // 5 MB
-  static const List<String> allowedResumeExtensions = ['pdf', 'doc', 'docx'];
+  static const List<String> allowedResumeExtensions = ['pdf', 'docx'];
 
   // Storage keys
   static const String tokenKey = 'auth_token';

@@ -1,10 +1,17 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
+
 import 'api_exception.dart';
 import 'storage_service.dart';
 
 /// Shared HTTP client configured with auth token injection and uniform errors.
 class ApiClient {
+  static final RegExp _providerHttpFailurePattern = RegExp(
+    r'\b(Gemini|OpenAI|Claude|Groq)\s+API\s+returned\s+HTTP\s+(\d{3})\b',
+    caseSensitive: false,
+  );
+
   ApiClient({required StorageService storageService, Dio? dio})
     : _storage = storageService,
       _dio =
@@ -23,15 +30,35 @@ class ApiClient {
           ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
-        onRequest: (options, handler) {
-          options.baseUrl = _storage.getApiBaseUrl();
-          final token = _storage.getToken();
-          if (token != null && token.isNotEmpty) {
-            options.headers['Authorization'] = 'Bearer $token';
-          } else {
-            options.headers.remove('Authorization');
+        onRequest: (options, handler) async {
+          try {
+            options.baseUrl = _storage.getApiBaseUrl();
+            final hasRequestAuthorization = options.headers.keys.any(
+              (key) => key.toLowerCase() == 'authorization',
+            );
+            if (hasRequestAuthorization) {
+              handler.next(options);
+              return;
+            }
+
+            final token = await _storage.getToken();
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            } else {
+              options.headers.removeWhere(
+                (key, _) => key.toLowerCase() == 'authorization',
+              );
+            }
+            handler.next(options);
+          } catch (error, stackTrace) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                error: error,
+                stackTrace: stackTrace,
+              ),
+            );
           }
-          handler.next(options);
         },
       ),
     );
@@ -45,13 +72,34 @@ class ApiClient {
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
+    String? authToken,
   }) async {
     try {
       final response = await _dio.get<dynamic>(
         path,
         queryParameters: queryParameters,
+        options: _authorizationOptions(authToken),
       );
       return response.data;
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  Future<Uint8List> download(String path, {String? authToken}) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        options: _authorizationOptions(
+          authToken,
+          responseType: ResponseType.bytes,
+        ),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        throw const ApiException(message: 'The downloaded resume is empty.');
+      }
+      return Uint8List.fromList(bytes);
     } on DioException catch (e) {
       throw _mapDioError(e);
     }
@@ -61,12 +109,14 @@ class ApiClient {
     String path, {
     Object? data,
     Map<String, dynamic>? queryParameters,
+    String? authToken,
   }) async {
     try {
       final response = await _dio.post<dynamic>(
         path,
         data: data,
         queryParameters: queryParameters,
+        options: _authorizationOptions(authToken),
       );
       return response.data;
     } on DioException catch (e) {
@@ -74,9 +124,33 @@ class ApiClient {
     }
   }
 
+  Options? _authorizationOptions(
+    String? authToken, {
+    ResponseType? responseType,
+  }) {
+    final trimmedToken = authToken?.trim();
+    if (trimmedToken == null || trimmedToken.isEmpty) {
+      return responseType == null ? null : Options(responseType: responseType);
+    }
+
+    return Options(
+      responseType: responseType,
+      headers: {'Authorization': 'Bearer $trimmedToken'},
+    );
+  }
+
   Future<dynamic> put(String path, {Object? data}) async {
     try {
       final response = await _dio.put<dynamic>(path, data: data);
+      return response.data;
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  Future<dynamic> patch(String path, {Object? data}) async {
+    try {
+      final response = await _dio.patch<dynamic>(path, data: data);
       return response.data;
     } on DioException catch (e) {
       throw _mapDioError(e);
@@ -130,15 +204,22 @@ class ApiClient {
     final statusCode = error.response?.statusCode;
     final data = error.response?.data;
 
-    String? serverMessage;
+    final serverMessages = <String>[];
     if (data is Map<String, dynamic>) {
-      serverMessage =
-          data['message']?.toString() ??
-          data['error']?.toString() ??
-          data['detail']?.toString();
+      for (final key in ['message', 'detail', 'error']) {
+        final value = data[key]?.toString().trim();
+        if (value != null && value.isNotEmpty) {
+          serverMessages.add(value);
+        }
+      }
     } else if (data is String && data.trim().isNotEmpty) {
-      serverMessage = data.trim();
+      serverMessages.add(data.trim());
     }
+    final serverMessage = serverMessages.cast<String?>().firstWhere(
+      (message) =>
+          message != null && _providerHttpFailurePattern.hasMatch(message),
+      orElse: () => serverMessages.isEmpty ? null : serverMessages.first,
+    );
 
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.sendTimeout ||
@@ -161,9 +242,86 @@ class ApiClient {
       );
     }
 
+    if (statusCode == 403) {
+      return ApiException(
+        message: serverMessage ?? 'You do not have permission to do this.',
+        statusCode: statusCode,
+        isForbidden: true,
+      );
+    }
+
+    final providerFailure = statusCode == 502
+        ? _providerFailureFrom(data, serverMessage)
+        : null;
+    if (providerFailure != null) {
+      final provider = _providerDisplayName(providerFailure.provider);
+      final providerStatusCode = providerFailure.statusCode;
+      final isTemporary =
+          providerStatusCode == 429 || providerStatusCode == 503;
+      final isRetryable = isTemporary && (providerFailure.retryable ?? true);
+      final message = switch (providerStatusCode) {
+        401 || 403 =>
+          '$provider rejected the configured API key. Check its permissions in AI Provider settings.',
+        400 =>
+          '$provider rejected the analysis request. Check the selected model and request settings.',
+        429 =>
+          '$provider is temporarily rate-limited (HTTP 429). Wait a moment, then retry.',
+        503 =>
+          '$provider is temporarily unavailable due to high demand (HTTP 503). Please retry shortly.',
+        _ =>
+          '$provider returned an error (HTTP $providerStatusCode). Check provider status and settings.',
+      };
+      return ApiException(
+        message: message,
+        statusCode: statusCode,
+        isRetryable: isRetryable,
+      );
+    }
+
     return ApiException(
-      message: serverMessage ?? error.message ?? 'Unexpected API request error.',
+      message:
+          serverMessage ?? error.message ?? 'Unexpected API request error.',
       statusCode: statusCode,
     );
+  }
+
+  ({String provider, int statusCode, bool? retryable})? _providerFailureFrom(
+    dynamic data,
+    String? serverMessage,
+  ) {
+    if (data is Map<String, dynamic>) {
+      final provider = data['provider']?.toString();
+      final providerStatusCode = int.tryParse(
+        data['providerStatusCode']?.toString() ?? '',
+      );
+      if (provider != null && providerStatusCode != null) {
+        return (
+          provider: provider,
+          statusCode: providerStatusCode,
+          retryable: data['retryable'] is bool
+              ? data['retryable'] as bool
+              : null,
+        );
+      }
+    }
+
+    if (serverMessage == null) return null;
+    final match = _providerHttpFailurePattern.firstMatch(serverMessage);
+    if (match == null) return null;
+    return (
+      provider: match.group(1)!,
+      statusCode: int.parse(match.group(2)!),
+      retryable: null,
+    );
+  }
+
+  String _providerDisplayName(String provider) {
+    return switch (provider.toLowerCase()) {
+      'gemini' => 'Gemini',
+      'openai' => 'OpenAI',
+      'claude' => 'Claude',
+      'groq' || 'meta_llama' => 'Llama (Groq)',
+      _ => 'AI provider',
+    };
   }
 }

@@ -1,16 +1,23 @@
 
 package com.careerportal.app.controller;
 
+import com.careerportal.app.dto.AdminApplicationResponse;
+import com.careerportal.app.dto.ApplicationResponse;
+import com.careerportal.app.dto.ApplyRequest;
 import com.careerportal.app.model.Application;
 import com.careerportal.app.model.ApplicationStatus;
 import com.careerportal.app.service.ApplicationService;
+import com.careerportal.app.service.JobMatchService;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -18,76 +25,83 @@ import java.util.List;
 public class ApplicationController {
 
         private final ApplicationService applicationService;
+        private final JobMatchService jobMatchService;
 
         public ApplicationController(
-                        ApplicationService applicationService) {
+                                ApplicationService applicationService,
+                                JobMatchService jobMatchService) {
                 this.applicationService = applicationService;
+                this.jobMatchService = jobMatchService;
         }
 
-        // Candidate applies for a job
         @PostMapping("/jobs/{jobId}")
         @PreAuthorize("hasRole('CANDIDATE')")
-        public ResponseEntity<Application> applyForJob(
+        public ResponseEntity<ApplicationResponse> applyForJob(
                         @PathVariable Long jobId,
-                        Authentication authentication) {
+                                @Valid @RequestBody(required = false) ApplyRequest request,
+                                Authentication authentication) throws IOException {
 
                 Application application = applicationService.applyForJob(
-                                jobId, authentication.getName());
+                                        jobId,
+                                        request == null ? null : request.resumeId(),
+                                        authentication.getName());
 
                 return ResponseEntity
                                 .status(HttpStatus.CREATED)
-                                .body(application);
+                                        .body(jobMatchService.toCandidateApplication(application));
         }
 
-        // Candidate views all their applications
         @GetMapping("/my-applications")
         @PreAuthorize("hasRole('CANDIDATE')")
-        public ResponseEntity<List<Application>> getMyApplications(
-                        Authentication authentication) {
+        public ResponseEntity<List<ApplicationResponse>> getMyApplications(
+                                Authentication authentication) throws IOException {
 
-                return ResponseEntity.ok(
-                                applicationService.getMyApplications(
-                                                authentication.getName()));
+                List<ApplicationResponse> response = new ArrayList<>();
+                for (Application application : applicationService
+                                        .getMyApplications(authentication.getName())) {
+                                response.add(jobMatchService.toCandidateApplication(application));
+                }
+                return ResponseEntity.ok(response);
         }
 
-        // Candidate views one application
         @GetMapping("/{applicationId}")
         @PreAuthorize("hasRole('CANDIDATE')")
-        public ResponseEntity<Application> getMyApplicationById(
+        public ResponseEntity<ApplicationResponse> getMyApplicationById(
                         @PathVariable Long applicationId,
-                        Authentication authentication) {
+                                Authentication authentication) throws IOException {
 
+                Application application = applicationService.getMyApplicationById(
+                                        applicationId, authentication.getName());
                 return ResponseEntity.ok(
-                                applicationService.getMyApplicationById(
-                                                applicationId, authentication.getName()));
+                                        jobMatchService.toCandidateApplication(application));
         }
 
-        // ADMIN views applications received for their jobs
         @GetMapping("/admin/received")
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<List<Application>> getApplicationsForAdmin(
-                        Authentication authentication) {
+        public ResponseEntity<List<AdminApplicationResponse>> getApplicationsForAdmin(
+                                Authentication authentication) throws IOException {
 
-                return ResponseEntity.ok(
-                                applicationService.getApplicationsForAdmin(
-                                                authentication.getName()));
+                List<AdminApplicationResponse> response = new ArrayList<>();
+                for (Application application : applicationService
+                                        .getApplicationsForAdmin(authentication.getName())) {
+                                response.add(jobMatchService.toAdminApplication(application));
+                }
+                return ResponseEntity.ok(response);
         }
 
-        // ADMIN updates application status
         @PutMapping("/{applicationId}/status")
         @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<Application> updateApplicationStatus(
+        public ResponseEntity<AdminApplicationResponse> updateApplicationStatus(
                         @PathVariable Long applicationId,
                         @RequestParam ApplicationStatus status,
-                        Authentication authentication) {
-
-                System.out.println("Controller reached: updateApplicationStatus");
+                        Authentication authentication) throws IOException {
 
                 Application application = applicationService.updateApplicationStatus(
                                 applicationId,
                                 status,
                                 authentication.getName());
 
-                return ResponseEntity.ok(application);
+                return ResponseEntity.ok(
+                                jobMatchService.toAdminApplication(application));
         }
 }

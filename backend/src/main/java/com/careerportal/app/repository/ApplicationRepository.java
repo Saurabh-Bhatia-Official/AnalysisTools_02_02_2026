@@ -17,6 +17,14 @@ public interface ApplicationRepository
         boolean existsByCandidateIdAndJobId(
                         Long candidateId, Long jobId);
 
+        Optional<Application> findByCandidateIdAndJobId(
+                        Long candidateId, Long jobId);
+
+        List<Application> findByCandidateIdAndJobIdIn(
+                        Long candidateId, List<Long> jobIds);
+
+        boolean existsByJobId(Long jobId);
+
         Optional<Application> findByIdAndCandidateId(
                         Long applicationId, Long candidateId);
 

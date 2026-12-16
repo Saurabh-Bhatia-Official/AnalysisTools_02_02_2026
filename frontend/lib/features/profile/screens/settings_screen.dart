@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/routing/app_routes.dart';
@@ -40,19 +41,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.dispose();
   }
 
-  Future<void> _saveEndpoint() async {
+  Future<bool> _saveEndpoint() async {
     final trimmed = _apiUrlController.text.trim();
-    if (trimmed.isEmpty) return;
-    await ref.read(appSettingsProvider.notifier).setApiBaseUrl(trimmed);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('API endpoint saved: $trimmed')),
-      );
+    if (trimmed.isEmpty) return false;
+    try {
+      await ref.read(appSettingsProvider.notifier).setApiBaseUrl(trimmed);
+    } on FormatException catch (error) {
+      if (mounted) {
+        setState(() {
+          _connectionStatus = error.message;
+          _connectionSuccess = false;
+        });
+      }
+      return false;
     }
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('API endpoint saved: $trimmed')));
+    }
+    return true;
   }
 
   Future<void> _testConnection() async {
-    await _saveEndpoint();
+    if (!await _saveEndpoint()) return;
     setState(() {
       _testingConnection = true;
       _connectionStatus = null;
@@ -97,8 +109,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             const SectionHeader(
               title: 'Settings',
-              subtitle:
-                  'Configure Career Portal API connection, notifications, and session preferences.',
+              subtitle: 'Configure Career Portal API connection, notifications, and session preferences.',
             ),
             const SizedBox(height: 20),
 
@@ -119,7 +130,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: _apiUrlController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'API Base URL',
                       hintText: AppConstants.defaultApiBaseUrl,
                       prefixIcon: Icon(Icons.dns_outlined),
@@ -131,7 +142,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     runSpacing: 10,
                     children: [
                       FilledButton.icon(
-                        onPressed: _saveEndpoint,
+                        onPressed: () async {
+                          await _saveEndpoint();
+                        },
                         icon: const Icon(Icons.save_outlined, size: 18),
                         label: const Text('Save Endpoint'),
                       ),
@@ -141,16 +154,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
-                            : const Icon(Icons.wifi_tethering_rounded, size: 18),
+                            : const Icon(
+                                Icons.wifi_tethering_rounded,
+                                size: 18,
+                              ),
                         label: const Text('Test API Connection'),
                       ),
                       TextButton(
-                        onPressed: () {
+                        onPressed: () async {
                           _apiUrlController.text =
                               AppConstants.defaultApiBaseUrl;
-                          _saveEndpoint();
+                          await _saveEndpoint();
                         },
                         child: const Text('Reset to Default'),
                       ),
@@ -200,53 +218,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             AppCard(
               padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Notification Preferences',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 10),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AppColors.primaryGreen,
-                    title: const Text('Resume Analysis Email Alerts'),
-                    subtitle: const Text(
-                      'Receive notifications when AI ATS evaluations complete.',
+              child: Material(
+                color: Colors.transparent,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Notification Preferences',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    value: settings.emailAlerts,
-                    onChanged: (val) => ref
-                        .read(appSettingsProvider.notifier)
-                        .setEmailAlerts(val),
-                  ),
-                  const Divider(),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AppColors.primaryGreen,
-                    title: const Text('Job Match Notifications'),
-                    subtitle: const Text(
-                      'Get alerted when high-compatibility roles are posted.',
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Resume Analysis Email Alerts'),
+                      subtitle: const Text(
+                        'Receive notifications when AI ATS evaluations complete.',
+                      ),
+                      value: settings.emailAlerts,
+                      onChanged: (val) => ref
+                          .read(appSettingsProvider.notifier)
+                          .setEmailAlerts(val),
                     ),
-                    value: settings.jobMatchAlerts,
-                    onChanged: (val) => ref
-                        .read(appSettingsProvider.notifier)
-                        .setJobMatchAlerts(val),
-                  ),
-                  const Divider(),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AppColors.primaryGreen,
-                    title: const Text('Weekly Progress Digest'),
-                    subtitle: const Text(
-                      'Receive a weekly summary of ATS trends and applications.',
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Job Match Notifications'),
+                      subtitle: const Text(
+                        'Get alerted when high-compatibility roles are posted.',
+                      ),
+                      value: settings.jobMatchAlerts,
+                      onChanged: (val) => ref
+                          .read(appSettingsProvider.notifier)
+                          .setJobMatchAlerts(val),
                     ),
-                    value: settings.weeklyDigest,
-                    onChanged: (val) => ref
-                        .read(appSettingsProvider.notifier)
-                        .setWeeklyDigest(val),
-                  ),
-                ],
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Weekly Progress Digest'),
+                      subtitle: const Text(
+                        'Receive a weekly summary of ATS trends and applications.',
+                      ),
+                      value: settings.weeklyDigest,
+                      onChanged: (val) => ref
+                          .read(appSettingsProvider.notifier)
+                          .setWeeklyDigest(val),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 18),

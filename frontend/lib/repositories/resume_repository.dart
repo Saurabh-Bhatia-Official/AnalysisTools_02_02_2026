@@ -1,9 +1,11 @@
 import 'dart:typed_data';
+
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_client.dart';
 import '../models/resume_document.dart';
 
-/// Repository for uploading, listing, replacing, and deleting resumes.
+/// Repository for uploading, listing, replacing, downloading, and deleting
+/// resumes.
 class ResumeRepository {
   ResumeRepository(this._api);
 
@@ -64,16 +66,35 @@ class ResumeRepository {
     await _api.delete(ApiEndpoints.resumeById(resumeId));
   }
 
+  Future<Uint8List> downloadResume(String resumeId) {
+    return _api.download(ApiEndpoints.downloadResume(resumeId));
+  }
+
   List<Map<String, dynamic>> _extractList(dynamic data) {
+    dynamic list;
     if (data is List) {
-      return data.whereType<Map<String, dynamic>>().toList();
-    }
-    if (data is Map<String, dynamic>) {
-      final list = data['items'] ?? data['data'] ?? data['resumes'];
-      if (list is List) {
-        return list.whereType<Map<String, dynamic>>().toList();
+      list = data;
+    } else if (data is Map<String, dynamic>) {
+      if (data.containsKey('items')) {
+        list = data['items'];
+      } else if (data.containsKey('data')) {
+        list = data['data'];
+      } else if (data.containsKey('resumes')) {
+        list = data['resumes'];
       }
     }
-    return const [];
+
+    if (list is! List) {
+      throw const FormatException('Unexpected resume list response from API.');
+    }
+
+    final resumes = <Map<String, dynamic>>[];
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Unexpected resume item in API response.');
+      }
+      resumes.add(item);
+    }
+    return resumes;
   }
 }

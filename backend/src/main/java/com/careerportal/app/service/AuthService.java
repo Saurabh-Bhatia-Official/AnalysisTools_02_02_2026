@@ -138,4 +138,18 @@ public class AuthService {
                 user.getEmail(),
                 user.getRole().name());
     }
+
+    @Transactional(readOnly = true)
+    public AuthResponse.UserData getCurrentUser(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Authenticated user no longer exists"));
+
+        return new AuthResponse.UserData(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getRole().name());
+    }
 }

@@ -19,10 +19,9 @@ class JobPreferences {
       targetRoles: (json['targetRoles'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
-      preferredLocations:
-          (json['preferredLocations'] as List<dynamic>? ?? [])
-              .map((e) => e.toString())
-              .toList(),
+      preferredLocations: (json['preferredLocations'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
       jobTypes: (json['jobTypes'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
@@ -124,6 +123,7 @@ class UserProfile {
     required this.id,
     required this.fullName,
     required this.email,
+    this.role = 'CANDIDATE',
     this.avatarUrl,
     this.headline,
     this.phone,
@@ -138,6 +138,7 @@ class UserProfile {
   final String id;
   final String fullName;
   final String email;
+  final String role;
   final String? avatarUrl;
   final String? headline;
   final String? phone;
@@ -153,6 +154,7 @@ class UserProfile {
       id: json['id']?.toString() ?? '',
       fullName: json['fullName']?.toString() ?? json['name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
+      role: json['role']?.toString().toUpperCase() ?? 'CANDIDATE',
       avatarUrl: json['avatarUrl']?.toString(),
       headline: json['headline']?.toString(),
       phone: json['phone']?.toString(),
@@ -183,6 +185,7 @@ class UserProfile {
     'id': id,
     'fullName': fullName,
     'email': email,
+    'role': role,
     'avatarUrl': avatarUrl,
     'headline': headline,
     'phone': phone,
@@ -198,6 +201,7 @@ class UserProfile {
     String? id,
     String? fullName,
     String? email,
+    String? role,
     String? avatarUrl,
     String? headline,
     String? phone,
@@ -212,6 +216,7 @@ class UserProfile {
       id: id ?? this.id,
       fullName: fullName ?? this.fullName,
       email: email ?? this.email,
+      role: role ?? this.role,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       headline: headline ?? this.headline,
       phone: phone ?? this.phone,

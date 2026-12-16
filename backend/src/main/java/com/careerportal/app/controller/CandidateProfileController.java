@@ -2,18 +2,23 @@
 package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.CandidateProfileResponse;
+import com.careerportal.app.dto.CandidateProfileDetailsResponse;
+import com.careerportal.app.dto.CandidateProfileUpdateRequest;
 import com.careerportal.app.model.Resume;
 import com.careerportal.app.service.CandidateProfileService;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +33,26 @@ public class CandidateProfileController {
     public CandidateProfileController(
             CandidateProfileService candidateProfileService) {
         this.candidateProfileService = candidateProfileService;
+    }
+
+    @GetMapping("/profile")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<CandidateProfileDetailsResponse> getMyProfile(
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                candidateProfileService.getMyCandidateProfile(
+                        authentication.getName()));
+    }
+
+    @PutMapping("/profile")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public ResponseEntity<CandidateProfileDetailsResponse> updateMyProfile(
+            @RequestBody @jakarta.validation.Valid
+                    CandidateProfileUpdateRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                candidateProfileService.updateMyCandidateProfile(
+                        authentication.getName(), request));
     }
 
     // 1. View candidate profile
@@ -82,7 +107,6 @@ public class CandidateProfileController {
             @PathVariable Long candidateId,
             @PathVariable Long resumeId,
             Authentication authentication) {
-
         try {
             Path filePath =
                     candidateProfileService.getCandidateResumeFilePath(
@@ -94,7 +118,9 @@ public class CandidateProfileController {
             Resource resource = new UrlResource(filePath.toUri());
 
             if (!resource.exists() || !resource.isReadable()) {
-                return ResponseEntity.notFound().build();
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Resume file not found.");
             }
 
             return ResponseEntity.ok()
@@ -105,14 +131,11 @@ public class CandidateProfileController {
                                     filePath.getFileName() + "\""
                     )
                     .body(resource);
-
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(404)
-                    .body(Map.of("message", e.getMessage()));
-
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body(Map.of("message", "Resume download failed."));
+        } catch (IOException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Resume download failed.",
+                    exception);
         }
     }
 }

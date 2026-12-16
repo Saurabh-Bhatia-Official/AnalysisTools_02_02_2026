@@ -5,16 +5,19 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
 
 public class GenerateInterviewRequest {
 
     @NotBlank
+    @Size(max = 30)
     private String provider;
 
     @NotNull
     private Long apiKeyId;
 
     @NotBlank
+    @Size(max = 200)
     private String model;
 
     @NotNull
@@ -27,7 +30,7 @@ public class GenerateInterviewRequest {
     private String interviewType;
 
     @Min(1)
-    @Max(30)
+    @Max(20)
     private int numberOfQuestions = 10;
 
     public String getProvider() {

@@ -18,6 +18,10 @@ class JobListing {
     this.isSaved = false,
     this.isApplied = false,
     this.applicationStatus,
+    this.status,
+    this.experienceLevel,
+    this.salaryMin,
+    this.salaryMax,
   });
 
   final String id;
@@ -37,34 +41,54 @@ class JobListing {
   final bool isSaved;
   final bool isApplied;
   final String? applicationStatus;
+  final String? status;
+  final String? experienceLevel;
+  final double? salaryMin;
+  final double? salaryMax;
 
   factory JobListing.fromJson(Map<String, dynamic> json) {
+    final minimum = (json['salaryMin'] as num?)?.toDouble();
+    final maximum = (json['salaryMax'] as num?)?.toDouble();
+    var salaryRange = json['salaryRange']?.toString();
+    if (salaryRange == null || salaryRange.isEmpty) {
+      if (minimum != null && maximum != null) {
+        salaryRange = '$minimum - $maximum';
+      } else if (minimum != null) {
+        salaryRange = 'From $minimum';
+      } else if (maximum != null) {
+        salaryRange = 'Up to $maximum';
+      }
+    }
+
     return JobListing(
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       companyName: json['companyName']?.toString() ?? '',
       companyLogoUrl: json['companyLogoUrl']?.toString(),
       location: json['location']?.toString() ?? '',
-      jobType: json['jobType']?.toString() ?? '',
+      jobType:
+          json['jobType']?.toString() ??
+          json['employmentType']?.toString() ??
+          '',
       workMode: json['workMode']?.toString() ?? 'Onsite',
-      salaryRange: json['salaryRange']?.toString(),
+      salaryRange: salaryRange,
       description: json['description']?.toString() ?? '',
-      requiredSkills: (json['requiredSkills'] as List<dynamic>? ?? [])
-          .map((e) => e.toString())
-          .toList(),
-      matchedSkills: (json['matchedSkills'] as List<dynamic>? ?? [])
-          .map((e) => e.toString())
-          .toList(),
-      missingSkills: (json['missingSkills'] as List<dynamic>? ?? [])
-          .map((e) => e.toString())
-          .toList(),
+      requiredSkills: _parseSkills(json['requiredSkills']),
+      matchedSkills: _parseSkills(json['matchedSkills']),
+      missingSkills: _parseSkills(json['missingSkills']),
       matchPercentage: (json['matchPercentage'] as num?)?.toDouble() ?? 0,
-      postedAt: json['postedAt'] != null
-          ? DateTime.tryParse(json['postedAt'].toString())
+      postedAt: json['postedAt'] != null || json['createdAt'] != null
+          ? DateTime.tryParse(
+              (json['postedAt'] ?? json['createdAt']).toString(),
+            )
           : null,
       isSaved: json['isSaved'] as bool? ?? false,
       isApplied: json['isApplied'] as bool? ?? false,
       applicationStatus: json['applicationStatus']?.toString(),
+      status: json['status']?.toString(),
+      experienceLevel: json['experienceLevel']?.toString(),
+      salaryMin: minimum,
+      salaryMax: maximum,
     );
   }
 
@@ -91,6 +115,24 @@ class JobListing {
       isSaved: isSaved ?? this.isSaved,
       isApplied: isApplied ?? this.isApplied,
       applicationStatus: applicationStatus ?? this.applicationStatus,
+      status: status,
+      experienceLevel: experienceLevel,
+      salaryMin: salaryMin,
+      salaryMax: salaryMax,
     );
+  }
+
+  static List<String> _parseSkills(dynamic value) {
+    if (value is List) {
+      return value.map((skill) => skill.toString()).toList();
+    }
+    if (value is String) {
+      return value
+          .split(RegExp(r'[,;|]'))
+          .map((skill) => skill.trim())
+          .where((skill) => skill.isNotEmpty)
+          .toList();
+    }
+    return const [];
   }
 }

@@ -21,19 +21,44 @@ class MockInterviewFeedback {
   final DateTime submittedAt;
 
   factory MockInterviewFeedback.fromJson(Map<String, dynamic> json) {
+    final id = json['id']?.toString().trim() ?? '';
+    final questionPrompt = json['questionPrompt']?.toString().trim() ?? '';
+    final userAnswer = json['userAnswer']?.toString().trim() ?? '';
+    final feedback = json['feedback']?.toString().trim() ?? '';
+    final clarityScore = json['clarityScore'];
+    final relevanceScore = json['relevanceScore'];
+    final rawSuggestions = json['suggestions'];
+    final submittedAt = DateTime.tryParse(
+      json['submittedAt']?.toString() ?? '',
+    );
+    if (id.isEmpty ||
+        questionPrompt.isEmpty ||
+        userAnswer.isEmpty ||
+        feedback.isEmpty ||
+        clarityScore is! num ||
+        relevanceScore is! num ||
+        clarityScore < 0 ||
+        clarityScore > 100 ||
+        relevanceScore < 0 ||
+        relevanceScore > 100 ||
+        (rawSuggestions != null && rawSuggestions is! List) ||
+        submittedAt == null) {
+      throw const FormatException(
+        'Interview evaluation is missing required fields.',
+      );
+    }
+
     return MockInterviewFeedback(
-      id: json['id']?.toString() ?? '',
-      questionPrompt: json['questionPrompt']?.toString() ?? '',
-      userAnswer: json['userAnswer']?.toString() ?? '',
-      clarityScore: (json['clarityScore'] as num?)?.toDouble() ?? 0,
-      relevanceScore: (json['relevanceScore'] as num?)?.toDouble() ?? 0,
-      feedback: json['feedback']?.toString() ?? '',
-      suggestions: (json['suggestions'] as List<dynamic>? ?? [])
+      id: id,
+      questionPrompt: questionPrompt,
+      userAnswer: userAnswer,
+      clarityScore: clarityScore.toDouble(),
+      relevanceScore: relevanceScore.toDouble(),
+      feedback: feedback,
+      suggestions: (rawSuggestions as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),
-      submittedAt:
-          DateTime.tryParse(json['submittedAt']?.toString() ?? '') ??
-          DateTime.now(),
+      submittedAt: submittedAt,
     );
   }
 }

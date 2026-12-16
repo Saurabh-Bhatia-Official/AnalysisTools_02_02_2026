@@ -79,7 +79,7 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
   Future<void> _handleSave(JobListing job) async {
     final err = await ref
         .read(matchingJobsProvider.notifier)
-        .toggleSave(job.id);
+        .toggleSave(job.id, currentlySaved: job.isSaved);
     if (!mounted) return;
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));

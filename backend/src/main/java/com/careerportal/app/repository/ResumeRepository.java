@@ -16,4 +16,6 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
     Optional<Resume> findByIdAndUserId(Long id, Long userId);
 
     List<Resume> findByUserId(Long userId);
+
+    long countByUserId(Long userId);
 }

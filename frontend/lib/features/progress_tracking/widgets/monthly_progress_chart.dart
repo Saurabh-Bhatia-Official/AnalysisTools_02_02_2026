@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../models/progress_snapshot.dart';
@@ -23,7 +24,7 @@ class MonthlyProgressChart extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Average ATS score progression across recent months.',
+            'ATS scores, applications, and interview evaluations by month.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 20),
@@ -32,6 +33,13 @@ class MonthlyProgressChart extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 36),
               child: Center(
                 child: Text('No monthly progress metrics available yet.'),
+              ),
+            )
+          else if (metrics.every((metric) => metric.averageAtsScore == null))
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(
+                child: Text('No ATS scores recorded for these months.'),
               ),
             )
           else
@@ -45,10 +53,8 @@ class MonthlyProgressChart extends StatelessWidget {
                     show: true,
                     drawVerticalLine: false,
                     horizontalInterval: 25,
-                    getDrawingHorizontalLine: (_) => const FlLine(
-                      color: AppColors.border,
-                      strokeWidth: 1,
-                    ),
+                    getDrawingHorizontalLine: (_) =>
+                        const FlLine(color: AppColors.border, strokeWidth: 1),
                   ),
                   borderData: FlBorderData(show: false),
                   titlesData: FlTitlesData(
@@ -109,16 +115,34 @@ class MonthlyProgressChart extends StatelessWidget {
                       ),
                       spots: [
                         for (var i = 0; i < metrics.length; i++)
-                          FlSpot(
-                            i.toDouble(),
-                            metrics[i].averageAtsScore.clamp(0, 100),
-                          ),
+                          if (metrics[i].averageAtsScore != null)
+                            FlSpot(
+                              i.toDouble(),
+                              metrics[i].averageAtsScore!.clamp(0, 100),
+                            ),
                       ],
                     ),
                   ],
                 ),
               ),
             ),
+          if (metrics.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final metric in metrics)
+                  Chip(
+                    label: Text(
+                      '${metric.monthLabel} · ${metric.applicationsCount} '
+                      'applications · ${metric.interviewsCount} '
+                      'interview evaluations',
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

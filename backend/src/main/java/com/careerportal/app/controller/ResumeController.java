@@ -2,6 +2,7 @@
 package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.ResumeParsedData;
+import com.careerportal.app.dto.ResumeResponse;
 import com.careerportal.app.model.Resume;
 import com.careerportal.app.model.User;
 import com.careerportal.app.repository.UserRepository;
@@ -9,8 +10,9 @@ import com.careerportal.app.service.ResumeParsingService;
 import com.careerportal.app.service.ResumeService;
 
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
+import org.springframework.core.io.FileSystemResource;
 
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,12 +22,13 @@ import org.springframework.security.core.Authentication;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -48,7 +51,6 @@ public class ResumeController {
         this.userRepository = userRepository;
     }
 
-    // 1. Upload Resume API
     @PostMapping("/upload")
     public ResponseEntity<?> uploadResume(
             @RequestParam("file") MultipartFile file,
@@ -60,14 +62,8 @@ public class ResumeController {
             Resume resume = resumeService.uploadResume(
                     user.getId(), file);
 
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("message", "Resume uploaded successfully.");
-            response.put("resumeId", resume.getId());
-            response.put("fileName", resume.getOriginalFileName());
-            response.put("uploadedAt", resume.getUploadedAt());
-
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(response);
+                    .body(ResumeResponse.from(resume));
 
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
@@ -79,7 +75,6 @@ public class ResumeController {
         }
     }
 
-    // 2. Download Resume API
     @GetMapping("/{resumeId}/download")
     public ResponseEntity<?> downloadResume(
             @PathVariable Long resumeId,
@@ -88,32 +83,34 @@ public class ResumeController {
         try {
             User user = getLoggedInUser(authentication);
 
-            Path filePath = resumeService.getResumeFilePath(
-                    resumeId, user.getId());
+            Resume resume = resumeService.getResume(resumeId, user.getId());
+            Path filePath = Path.of(resume.getFilePath())
+                    .toAbsolutePath()
+                    .normalize();
 
-            Resource resource = new UrlResource(filePath.toUri());
+            Resource resource = new FileSystemResource(filePath);
 
             if (!resource.exists() || !resource.isReadable()) {
                 return ResponseEntity.notFound().build();
             }
 
-            String fileName = filePath.getFileName().toString();
-
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_OCTET_STREAM)
                     .header(
                             HttpHeaders.CONTENT_DISPOSITION,
-                            "attachment; filename=\"" + fileName + "\"")
+                            ContentDisposition.attachment()
+                                    .filename(resume.getOriginalFileName(), StandardCharsets.UTF_8)
+                                    .build()
+                                    .toString())
                     .body(resource);
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message",
                             "Resume not found or unavailable."));
         }
     }
 
-    // 3. Delete Resume API
     @DeleteMapping("/{resumeId}")
     public ResponseEntity<?> deleteResume(
             @PathVariable Long resumeId,
@@ -138,7 +135,6 @@ public class ResumeController {
         }
     }
 
-    // 4. Resume History API
     @GetMapping("/history")
     public ResponseEntity<?> getResumeHistory(
             Authentication authentication) {
@@ -149,19 +145,8 @@ public class ResumeController {
             List<Resume> resumes =
                     resumeService.getResumeHistory(user.getId());
 
-            List<Map<String, Object>> response = resumes.stream()
-                    .map(resume -> {
-                        Map<String, Object> item =
-                                new LinkedHashMap<>();
-
-                        item.put("resumeId", resume.getId());
-                        item.put("fileName",
-                                resume.getOriginalFileName());
-                        item.put("fileSize", resume.getFileSize());
-                        item.put("uploadedAt", resume.getUploadedAt());
-
-                        return item;
-                    })
+            List<ResumeResponse> response = resumes.stream()
+                    .map(ResumeResponse::from)
                     .toList();
 
             return ResponseEntity.ok(response);
@@ -172,7 +157,37 @@ public class ResumeController {
         }
     }
 
-    // 5. Resume Parsing API
+    @PostMapping("/{resumeId}/replace")
+    public ResponseEntity<?> replaceResume(
+            @PathVariable Long resumeId,
+            @RequestParam("file") MultipartFile file,
+            Authentication authentication) {
+
+        try {
+            User user = getLoggedInUser(authentication);
+            Resume resume = resumeService.replaceResume(
+                    resumeId, user.getId(), file);
+
+            return ResponseEntity.ok(ResumeResponse.from(resume));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", e.getMessage()));
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "File replacement failed."));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException exception) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Map.of("message", "File size must not exceed 5 MB."));
+    }
+
     @GetMapping("/{resumeId}/parse")
     public ResponseEntity<?> parseResume(
             @PathVariable Long resumeId,

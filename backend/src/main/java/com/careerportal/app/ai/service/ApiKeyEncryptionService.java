@@ -23,15 +23,16 @@ public class ApiKeyEncryptionService {
 
     public ApiKeyEncryptionService(
             @Value("${app.encryption.secret}") String secret) {
-
-        byte[] key = Base64.getDecoder().decode(secret);
-
-        if (key.length != 32) {
-            throw new IllegalArgumentException(
-                "Encryption key must decode to exactly 32 bytes");
+        try {
+            byte[] key = Base64.getDecoder().decode(secret);
+            if (key.length != 32) {
+                throw new IllegalArgumentException();
+            }
+            this.secretKey = new SecretKeySpec(key, "AES");
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalStateException(
+                    "AI_ENCRYPTION_SECRET must be valid Base64 encoding of exactly 32 bytes");
         }
-
-        this.secretKey = new SecretKeySpec(key, "AES");
     }
 
     public String encrypt(String plainText) {

@@ -8,6 +8,8 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -17,12 +19,17 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService {
 
-    @Value("${jwt.secret}")
-    private String secret;
+    private static final Logger logger = LoggerFactory.getLogger(JwtService.class);
 
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secret);
-        return Keys.hmacShaKeyFor(keyBytes);
+    private final SecretKey signingKey;
+
+    public JwtService(@Value("${jwt.secret}") String secret) {
+        try {
+            this.signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        } catch (RuntimeException exception) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be valid Base64 encoding of a key containing at least 256 bits");
+        }
     }
 
     public String generateToken(UserDetails userDetails) {
@@ -33,7 +40,7 @@ public class JwtService {
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date(currentTime))
                 .expiration(new Date(currentTime + 1000L * 60 * 60 * 24))
-                .signWith(getSigningKey())
+                .signWith(signingKey)
                 .compact();
     }
 
@@ -43,19 +50,33 @@ public class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         try {
-            String username = extractUsername(token);
+            Claims claims = extractAllClaims(token);
+            String username = claims.getSubject();
 
-            return username.equals(userDetails.getUsername())
-                    && extractAllClaims(token).getExpiration().after(new Date());
+            if (!username.equals(userDetails.getUsername())) {
+                logger.warn("JWT rejected: subject does not match the loaded user");
+                return false;
+            }
+
+            if (claims.getExpiration() == null
+                    || !claims.getExpiration().after(new Date())) {
+                logger.warn("JWT rejected: token has expired");
+                return false;
+            }
+
+            return true;
 
         } catch (RuntimeException exception) {
+            logger.warn(
+                    "JWT claim or signature validation failed ({})",
+                    exception.getClass().getSimpleName());
             return false;
         }
     }
 
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
-                .verifyWith(getSigningKey())
+                .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
