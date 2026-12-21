@@ -6,7 +6,9 @@ abstract final class AppRoutes {
   static const String uploadResume = '/upload-resume';
   static const String analysis = '/analysis';
   static const String analysisResults = '/analysis-results';
+  static const String aiProviderKeys = '/ai-provider-keys';
   static const String jobs = '/jobs';
+  static const String adminJobs = '/admin-jobs';
   static const String jobDetails = '/job-details';
   static const String interviewPrep = '/interview-prep';
   static const String progress = '/progress';

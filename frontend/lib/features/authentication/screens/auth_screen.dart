@@ -74,25 +74,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     context.go(creatingAccount ? AppRoutes.createProfile : AppRoutes.jobs);
   }
 
-  Future<void> _handleGoogleSignIn() async {
-    setState(() {
-      _isSubmitting = true;
-      _errorMessage = null;
-    });
-
-    final error = await ref.read(authProvider.notifier).signInWithGoogle();
-
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-
-    if (error != null) {
-      setState(() => _errorMessage = error);
-      return;
-    }
-
-    context.go(AppRoutes.jobs);
-  }
-
   Future<void> _enterOfflinePreview() async {
     await ref.read(authProvider.notifier).enterGuestPreview();
     if (mounted) {
@@ -111,7 +92,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           width: 400,
           child: TextField(
             controller: controller,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Backend Base URL',
               hintText: AppConstants.defaultApiBaseUrl,
               prefixIcon: Icon(Icons.link_rounded),
@@ -132,7 +113,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     );
 
     if (updated != null && updated.isNotEmpty) {
-      await ref.read(appSettingsProvider.notifier).setApiBaseUrl(updated);
+      try {
+        await ref.read(appSettingsProvider.notifier).setApiBaseUrl(updated);
+      } on FormatException catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.message)));
+        }
+        return;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('API endpoint updated to $updated')),
@@ -143,6 +132,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authProvider);
+    final visibleErrorMessage =
+        _errorMessage ??
+        (authState.hasError
+            ? 'Unable to restore your session: ${authState.error}'
+            : null);
     final isWide = !Responsive.isMobile(context);
 
     final formContent = Center(
@@ -384,10 +379,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 : () {
                                     showDialog<void>(
                                       context: context,
-                                      builder: (_) => ForgotPasswordDialog(
-                                        initialEmail: _emailController.text
-                                            .trim(),
-                                      ),
+                                      builder: (_) =>
+                                          const ForgotPasswordDialog(),
                                     );
                                   },
                             child: const Text('Forgot password?'),
@@ -396,7 +389,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       else
                         const SizedBox(height: 18),
 
-                      if (_errorMessage != null) ...[
+                      if (visibleErrorMessage != null) ...[
                         Container(
                           padding: const EdgeInsets.all(12),
                           margin: const EdgeInsets.only(bottom: 14),
@@ -415,7 +408,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  _errorMessage!,
+                                  visibleErrorMessage,
                                   style: const TextStyle(
                                     color: AppColors.error,
                                     fontSize: 12.5,
@@ -463,7 +456,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       const SizedBox(height: 16),
 
                       OutlinedButton.icon(
-                        onPressed: _isSubmitting ? null : _handleGoogleSignIn,
+                        onPressed: null,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primaryText,
                           side: const BorderSide(color: AppColors.border),
@@ -486,11 +479,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             ),
                           ),
                         ),
-                        label: Text(
-                          _isSignUp
-                              ? 'Sign up with Google'
-                              : 'Sign in with Google',
-                        ),
+                        label: Text('Google sign-in unavailable'),
                       ),
                     ],
                   ),

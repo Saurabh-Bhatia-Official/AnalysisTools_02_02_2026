@@ -1,5 +1,6 @@
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_client.dart';
+import '../core/services/api_exception.dart';
 import '../core/services/storage_service.dart';
 import '../models/auth_session.dart';
 import '../models/user_profile.dart';
@@ -34,25 +35,10 @@ class AuthRepository {
     final data = await _api.post(
       ApiEndpoints.register,
       data: {
-        'fullName': fullName.trim(),
+        'name': fullName.trim(),
         'email': email.trim(),
         'password': password,
       },
-    );
-    return _persistSessionFromResponse(data);
-  }
-
-  Future<void> forgotPassword({required String email}) async {
-    await _api.post(
-      ApiEndpoints.forgotPassword,
-      data: {'email': email.trim()},
-    );
-  }
-
-  Future<AuthSession> signInWithGoogle({String? idToken}) async {
-    final data = await _api.post(
-      ApiEndpoints.googleAuth,
-      data: {'idToken': ?idToken},
     );
     return _persistSessionFromResponse(data);
   }
@@ -62,23 +48,44 @@ class AuthRepository {
       return const AuthSession(isGuestPreview: true);
     }
 
-    final token = _storage.getToken();
+    final token = await _storage.getToken();
     if (token == null || token.isEmpty) {
       return const AuthSession();
     }
 
-    final data = await _api.get(ApiEndpoints.currentUser);
-    if (data is Map<String, dynamic>) {
-      final user = data['user'] is Map<String, dynamic>
-          ? UserProfile.fromJson(data['user'] as Map<String, dynamic>)
-          : UserProfile.fromJson(data);
+    try {
+      final data = await _api.get(ApiEndpoints.currentUser);
+      if (data is! Map<String, dynamic>) {
+        throw const FormatException(
+          'Unexpected current-user response from API.',
+        );
+      }
+
+      final userData = data['user'] ?? data;
+      if (userData is! Map<String, dynamic>) {
+        throw const FormatException(
+          'Unexpected current-user response from API.',
+        );
+      }
+
+      final user = UserProfile.fromJson(userData);
+      if (user.id.isEmpty || user.fullName.isEmpty || user.email.isEmpty) {
+        throw const FormatException(
+          'Current-user response is missing required user details.',
+        );
+      }
+
       return AuthSession(
         token: token,
-        refreshToken: _storage.getRefreshToken(),
+        refreshToken: await _storage.getRefreshToken(),
         user: user,
       );
+    } on ApiException catch (error) {
+      if (!error.isUnauthorized) rethrow;
+
+      await _storage.clearSession();
+      return const AuthSession();
     }
-    return const AuthSession();
   }
 
   Future<void> enterGuestPreview() async {
@@ -87,30 +94,67 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    final token = _storage.getToken();
-    if (token != null && token.isNotEmpty) {
-      try {
-        await _api.post(ApiEndpoints.logout);
-      } catch (_) {
-        // Always clear local session even if backend logout request fails.
-      }
-    }
+    // A stateless JWT cannot be revoked here; clear local credentials only.
     await _storage.clearSession();
   }
 
   Future<bool> checkHealth() async {
-    await _api.get(ApiEndpoints.health);
+    final data = await _api.get(ApiEndpoints.health);
+    if (data is! Map<String, dynamic> || data['status'] != 'UP') {
+      throw const FormatException('Unexpected health-check response from API.');
+    }
     return true;
   }
 
   Future<AuthSession> _persistSessionFromResponse(dynamic data) async {
     if (data is! Map<String, dynamic>) {
-      return const AuthSession();
+      throw const FormatException(
+        'Unexpected authentication response from API.',
+      );
     }
-    final session = AuthSession.fromJson(data);
-    if (session.token != null && session.token!.isNotEmpty) {
-      await _storage.saveToken(session.token!);
+    final token = data['token'] ?? data['accessToken'];
+    final userData = data['user'];
+    if (token is! String || token.trim().isEmpty) {
+      throw const FormatException(
+        'Authentication response is missing a valid token.',
+      );
     }
+    if (userData is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Authentication response is missing user details.',
+      );
+    }
+
+    final userId = userData['id'];
+    final fullName = userData['fullName'] ?? userData['name'];
+    final email = userData['email'];
+    final role = userData['role'];
+    if ((userId is! String && userId is! num) ||
+        fullName is! String ||
+        fullName.trim().isEmpty ||
+        email is! String ||
+        email.trim().isEmpty ||
+        role is! String ||
+        role.trim().isEmpty) {
+      throw const FormatException(
+        'Authentication response contains invalid user details.',
+      );
+    }
+
+    final session = AuthSession.fromJson({...data, 'token': token.trim()});
+    final user = session.user;
+    if (session.token == null ||
+        session.token!.isEmpty ||
+        user == null ||
+        user.id.isEmpty ||
+        user.fullName.isEmpty ||
+        user.email.isEmpty) {
+      throw const FormatException(
+        'Authentication response is missing required session details.',
+      );
+    }
+
+    await _storage.saveToken(session.token!);
     await _storage.saveRefreshToken(session.refreshToken);
     await _storage.setGuestPreviewMode(false);
     return session;

@@ -18,6 +18,7 @@ class _NavItem {
     required this.activeIcon,
     required this.route,
     required this.section,
+    this.adminOnly = false,
   });
 
   final String label;
@@ -25,6 +26,7 @@ class _NavItem {
   final IconData activeIcon;
   final String route;
   final String section;
+  final bool adminOnly;
 }
 
 const List<_NavItem> _sidebarItems = [
@@ -64,11 +66,26 @@ const List<_NavItem> _sidebarItems = [
     section: 'AI TOOLS',
   ),
   _NavItem(
+    label: 'AI Provider Keys',
+    icon: Icons.key_outlined,
+    activeIcon: Icons.key_rounded,
+    route: AppRoutes.aiProviderKeys,
+    section: 'AI TOOLS',
+  ),
+  _NavItem(
     label: 'Matching Jobs',
     icon: Icons.work_outline_rounded,
     activeIcon: Icons.work_rounded,
     route: AppRoutes.jobs,
     section: 'CAREER',
+  ),
+  _NavItem(
+    label: 'Manage Jobs',
+    icon: Icons.edit_note_outlined,
+    activeIcon: Icons.edit_note_rounded,
+    route: AppRoutes.adminJobs,
+    section: 'CAREER',
+    adminOnly: true,
   ),
   _NavItem(
     label: 'Applied Jobs',
@@ -155,11 +172,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (path == AppRoutes.uploadResume ||
         path == AppRoutes.analysis ||
         path == AppRoutes.analysisResults ||
+        path == AppRoutes.aiProviderKeys ||
         path == AppRoutes.myResumes) {
       return 1;
     }
     if (path == AppRoutes.jobs ||
         path == AppRoutes.jobDetails ||
+        path == AppRoutes.adminJobs ||
         path == AppRoutes.appliedJobs ||
         path == AppRoutes.savedJobs) {
       return 2;
@@ -243,6 +262,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               collapsed: false,
               userName: profile?.fullName,
               userEmail: profile?.email,
+              userRole: auth?.user?.role ?? 'CANDIDATE',
               isGuest: auth?.isGuestPreview ?? true,
               onSelectRoute: (route) {
                 Navigator.of(context).pop();
@@ -323,6 +343,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               collapsed: collapsed,
               userName: profile?.fullName,
               userEmail: profile?.email,
+              userRole: auth?.user?.role ?? 'CANDIDATE',
               isGuest: !(auth?.isAuthenticated ?? false),
               onSelectRoute: (route) => context.go(route),
               onLogout: _handleLogout,
@@ -429,6 +450,7 @@ class _SidebarContent extends StatelessWidget {
     required this.collapsed,
     required this.userName,
     required this.userEmail,
+    required this.userRole,
     required this.isGuest,
     required this.onSelectRoute,
     required this.onLogout,
@@ -439,6 +461,7 @@ class _SidebarContent extends StatelessWidget {
   final bool collapsed;
   final String? userName;
   final String? userEmail;
+  final String userRole;
   final bool isGuest;
   final ValueChanged<String> onSelectRoute;
   final VoidCallback onLogout;
@@ -447,6 +470,9 @@ class _SidebarContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String? lastSection;
+    final visibleItems = _sidebarItems
+        .where((item) => !item.adminOnly || userRole == 'ADMIN')
+        .toList();
 
     return Column(
       children: [
@@ -530,7 +556,7 @@ class _SidebarContent extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             children: [
-              for (final item in _sidebarItems) ...[
+              for (final item in visibleItems) ...[
                 if (!collapsed && item.section != lastSection) ...[
                   if (lastSection != null) const SizedBox(height: 12),
                   Padding(

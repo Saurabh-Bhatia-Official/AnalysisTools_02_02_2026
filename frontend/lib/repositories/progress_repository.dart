@@ -16,6 +16,6 @@ class ProgressRepository {
           : data;
       return ProgressSnapshot.fromJson(inner);
     }
-    return const ProgressSnapshot();
+    throw const FormatException('Unexpected progress response from API.');
   }
 }

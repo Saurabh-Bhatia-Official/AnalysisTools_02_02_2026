@@ -14,6 +14,7 @@ import '../../../core/widgets/section_header.dart';
 import '../../authentication/providers/auth_provider.dart';
 import '../../resume_analysis/providers/analysis_provider.dart';
 import '../../resume_upload/providers/resume_provider.dart';
+import '../../profile/providers/profile_provider.dart';
 import '../providers/dashboard_provider.dart';
 
 /// Main dashboard for job discovery, resume analysis, and application tracking.
@@ -25,10 +26,11 @@ class DashboardScreen extends ConsumerWidget {
     final padding = Responsive.pagePadding(context);
     final auth = ref.watch(authProvider).value;
     final statsAsync = ref.watch(dashboardStatsProvider);
+    final profileAsync = ref.watch(profileProvider);
     final resumesAsync = ref.watch(resumesProvider);
     final analysisAsync = ref.watch(analysisProvider);
 
-    final userName = auth?.user?.fullName;
+    final userName = profileAsync.value?.fullName ?? auth?.user?.fullName;
     final isAuthenticated = auth?.isAuthenticated ?? false;
 
     return RefreshIndicator(
@@ -620,9 +622,12 @@ class _WorkflowSteps extends StatelessWidget {
             children: [
               const Icon(Icons.route_rounded, color: AppColors.primaryGreen),
               const SizedBox(width: 9),
-              Text(
-                'Your job search journey',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Text(
+                  'Your job search journey',
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ],
           ),
@@ -776,9 +781,12 @@ class _ArchitecturePanel extends StatelessWidget {
             children: [
               const Icon(Icons.account_tree_outlined, color: Color(0xFF3657B7)),
               const SizedBox(width: 9),
-              Text(
-                'System architecture',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Text(
+                  'System architecture',
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ],
           ),
@@ -1020,10 +1028,13 @@ class _Highlights extends StatelessWidget {
                 const SizedBox(width: 7),
                 Icon(item.$1, size: 16, color: AppColors.secondaryText),
                 const SizedBox(width: 5),
-                Text(
-                  item.$2,
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: AppColors.primaryText),
+                Flexible(
+                  child: Text(
+                    item.$2,
+                    softWrap: true,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: AppColors.primaryText),
+                  ),
                 ),
               ],
             ),

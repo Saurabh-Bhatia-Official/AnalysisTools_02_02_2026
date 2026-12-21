@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../constants/app_colors.dart';
 import 'app_card.dart';
 
@@ -92,12 +93,14 @@ class ErrorStateView extends StatelessWidget {
     required this.onRetry,
     this.title = 'Unable to load data',
     this.onOpenSettings,
+    this.showRetry = true,
   });
 
   final String title;
   final String message;
   final VoidCallback onRetry;
   final VoidCallback? onOpenSettings;
+  final bool showRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -135,25 +138,28 @@ class ErrorStateView extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Retry'),
-                  ),
-                  if (onOpenSettings != null)
-                    OutlinedButton.icon(
-                      onPressed: onOpenSettings,
-                      icon: const Icon(Icons.settings_outlined, size: 18),
-                      label: const Text('API Settings'),
-                    ),
-                ],
-              ),
+              if (showRetry || onOpenSettings != null) ...[
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (showRetry)
+                      FilledButton.icon(
+                        onPressed: onRetry,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Retry'),
+                      ),
+                    if (onOpenSettings != null)
+                      OutlinedButton.icon(
+                        onPressed: onOpenSettings,
+                        icon: const Icon(Icons.settings_outlined, size: 18),
+                        label: const Text('API Settings'),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

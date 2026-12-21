@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/api_exception.dart';
 import '../../../models/user_profile.dart';
@@ -13,11 +14,7 @@ class ProfileNotifier extends AsyncNotifier<UserProfile?> {
     if (session == null || !session.isAuthenticated) {
       return null;
     }
-    try {
-      return await ref.read(profileRepositoryProvider).fetchProfile();
-    } catch (_) {
-      return session.user;
-    }
+    return ref.read(profileRepositoryProvider).fetchProfile();
   }
 
   Future<void> refresh() async {

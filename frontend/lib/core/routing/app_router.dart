@@ -7,6 +7,7 @@ import '../../features/authentication/providers/auth_provider.dart';
 import '../../features/authentication/screens/auth_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/interview_preparation/screens/interview_prep_screen.dart';
+import '../../features/job_matching/screens/admin_jobs_screen.dart';
 import '../../features/job_matching/screens/job_details_screen.dart';
 import '../../features/job_matching/screens/matching_jobs_screen.dart';
 import '../../features/job_matching/screens/saved_applied_jobs_screen.dart';
@@ -16,6 +17,7 @@ import '../../features/profile/screens/settings_screen.dart';
 import '../../features/profile/screens/profile_setup_screen.dart';
 import '../../features/progress_tracking/screens/progress_tracking_screen.dart';
 import '../../features/resume_analysis/screens/resume_analysis_screen.dart';
+import '../../features/resume_analysis/screens/ai_provider_keys_screen.dart';
 import '../../features/resume_upload/screens/my_resumes_screen.dart';
 import '../../features/resume_upload/screens/resume_upload_screen.dart';
 import '../widgets/app_shell.dart';
@@ -74,6 +76,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final canAccess = session?.canAccessPortal ?? false;
       final onAuth = state.matchedLocation == AppRoutes.auth;
 
+      if (state.matchedLocation == AppRoutes.adminJobs &&
+          session?.user?.role != 'ADMIN') {
+        return AppRoutes.jobs;
+      }
       if (!canAccess && !onAuth) {
         return AppRoutes.auth;
       }
@@ -128,9 +134,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 state: state,
                 child: ResumeAnalysisScreen(
                   targetJob: extra is JobListing ? extra : null,
+                  initialResumeId: extra is String ? extra : null,
                 ),
               );
             },
+          ),
+          GoRoute(
+            path: AppRoutes.aiProviderKeys,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const AIProviderKeysScreen(),
+            ),
           ),
           GoRoute(
             path: AppRoutes.analysisResults,
@@ -149,6 +163,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => _buildTransitionPage(
               state: state,
               child: const MatchingJobsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminJobs,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const AdminJobsScreen(),
             ),
           ),
           GoRoute(

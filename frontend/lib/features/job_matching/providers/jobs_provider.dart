@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/services/api_exception.dart';
 import '../../../models/job_listing.dart';
 import '../../../repositories/repositories_provider.dart';
@@ -34,14 +35,13 @@ class JobFilterNotifier extends Notifier<JobFilterState> {
   JobFilterState build() => const JobFilterState();
 
   void setQuery(String query) => state = state.copyWith(query: query);
-  void setLocation(String location) => state = state.copyWith(location: location);
+  void setLocation(String location) =>
+      state = state.copyWith(location: location);
 
   void addSkill(String skill) {
     final trimmed = skill.trim();
     if (trimmed.isEmpty || state.selectedSkills.contains(trimmed)) return;
-    state = state.copyWith(
-      selectedSkills: [...state.selectedSkills, trimmed],
-    );
+    state = state.copyWith(selectedSkills: [...state.selectedSkills, trimmed]);
   }
 
   void removeSkill(String skill) {
@@ -66,35 +66,50 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
       return const [];
     }
     final filter = ref.watch(jobFilterProvider);
-    return ref.read(jobRepositoryProvider).searchJobs(
-      query: filter.query,
-      location: filter.location,
-      skills: filter.selectedSkills,
-    );
+    return ref
+        .read(jobRepositoryProvider)
+        .searchJobs(
+          query: filter.query,
+          location: filter.location,
+          skills: filter.selectedSkills,
+        );
   }
 
   Future<void> search() async {
     final filter = ref.read(jobFilterProvider);
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(
-      () => ref.read(jobRepositoryProvider).searchJobs(
-        query: filter.query,
-        location: filter.location,
-        skills: filter.selectedSkills,
-      ),
+      () => ref
+          .read(jobRepositoryProvider)
+          .searchJobs(
+            query: filter.query,
+            location: filter.location,
+            skills: filter.selectedSkills,
+          ),
     );
   }
 
-  Future<String?> toggleSave(String jobId) async {
+  Future<String?> toggleSave(
+    String jobId, {
+    required bool currentlySaved,
+  }) async {
     try {
-      final updated = await ref.read(jobRepositoryProvider).toggleSaveJob(jobId);
+      final repository = ref.read(jobRepositoryProvider);
+      final updated = currentlySaved ? null : await repository.saveJob(jobId);
+      if (currentlySaved) {
+        await repository.unsaveJob(jobId);
+      }
+
       final list = List<JobListing>.from(state.value ?? const []);
       final idx = list.indexWhere((j) => j.id == jobId);
       if (idx >= 0) {
-        list[idx] = updated;
+        list[idx] =
+            updated?.copyWith(isSaved: true) ??
+            list[idx].copyWith(isSaved: false);
         state = AsyncValue.data(list);
       }
       ref.invalidate(savedJobsProvider);
+      ref.invalidate(jobDetailsProvider(jobId));
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -105,9 +120,13 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
 
   Future<String?> apply(String jobId, {String? resumeId}) async {
     try {
-      final updated = await ref
+      final application = await ref
           .read(jobRepositoryProvider)
           .applyToJob(jobId, resumeId: resumeId);
+      final updated = application.job.copyWith(
+        isApplied: true,
+        applicationStatus: application.status,
+      );
       final list = List<JobListing>.from(state.value ?? const []);
       final idx = list.indexWhere((j) => j.id == jobId);
       if (idx >= 0) {
@@ -128,6 +147,14 @@ final matchingJobsProvider =
     AsyncNotifierProvider<MatchingJobsNotifier, List<JobListing>>(
       MatchingJobsNotifier.new,
     );
+
+final jobDetailsProvider = FutureProvider.family<JobListing, String>(
+  (ref, jobId) => ref.read(jobRepositoryProvider).fetchJobById(jobId),
+);
+
+final adminJobsProvider = FutureProvider<List<JobListing>>(
+  (ref) => ref.read(jobRepositoryProvider).fetchMyJobs(),
+);
 
 final savedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
   final session = ref.watch(authProvider).value;

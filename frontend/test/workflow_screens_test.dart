@@ -29,8 +29,11 @@ void main() {
     'shows job requirements and both optional analysis and apply paths',
     (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [
+            jobDetailsProvider('job-1').overrideWith((ref) async => _job),
+          ],
+          child: const MaterialApp(
             home: Scaffold(body: JobDetailsScreen(job: _job)),
           ),
         ),
@@ -51,6 +54,7 @@ void main() {
       ProviderScope(
         overrides: [
           matchingJobsProvider.overrideWith(_StubMatchingJobsNotifier.new),
+          jobDetailsProvider('job-1').overrideWith((ref) async => _job),
         ],
         child: const MaterialApp(
           home: Scaffold(body: JobDetailsScreen(job: _job)),

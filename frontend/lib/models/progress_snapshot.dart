@@ -92,14 +92,21 @@ class MonthlyProgressPoint {
   });
 
   final String monthLabel;
-  final double averageAtsScore;
+  final double? averageAtsScore;
   final int applicationsCount;
   final int interviewsCount;
 
   factory MonthlyProgressPoint.fromJson(Map<String, dynamic> json) {
+    final averageAtsScore = json['averageAtsScore'];
+    if (averageAtsScore != null && averageAtsScore is! num) {
+      throw const FormatException(
+        'Monthly progress averageAtsScore must be a number or null.',
+      );
+    }
+
     return MonthlyProgressPoint(
       monthLabel: json['monthLabel']?.toString() ?? '',
-      averageAtsScore: (json['averageAtsScore'] as num?)?.toDouble() ?? 0,
+      averageAtsScore: (averageAtsScore as num?)?.toDouble(),
       applicationsCount: (json['applicationsCount'] as num?)?.toInt() ?? 0,
       interviewsCount: (json['interviewsCount'] as num?)?.toInt() ?? 0,
     );

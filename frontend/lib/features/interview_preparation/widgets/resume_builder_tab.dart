@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
+
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../models/resume_draft.dart';
 import '../../../models/user_profile.dart';
@@ -31,6 +34,19 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
     super.initState();
     final draft = ref.read(resumeBuilderProvider);
     _syncControllers(draft);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final error = await ref
+          .read(resumeBuilderProvider.notifier)
+          .loadFromServer();
+      if (!mounted) return;
+      if (error != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
+        return;
+      }
+      _syncControllers(ref.read(resumeBuilderProvider));
+      setState(() {});
+    });
   }
 
   void _syncControllers(ResumeDraft draft) {
@@ -55,27 +71,38 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
   }
 
   void _pushBasicInfo() {
-    ref.read(resumeBuilderProvider.notifier).updateBasicInfo(
-      fullName: _nameCtrl.text,
-      targetRole: _roleCtrl.text,
-      email: _emailCtrl.text,
-      phone: _phoneCtrl.text,
-      location: _locationCtrl.text,
-      summary: _summaryCtrl.text,
-    );
+    ref
+        .read(resumeBuilderProvider.notifier)
+        .updateBasicInfo(
+          fullName: _nameCtrl.text,
+          targetRole: _roleCtrl.text,
+          email: _emailCtrl.text,
+          phone: _phoneCtrl.text,
+          location: _locationCtrl.text,
+          summary: _summaryCtrl.text,
+        );
   }
 
-  Future<void> _addExperienceDialog() async {
+  Future<void> _addExperienceDialog({
+    ExperienceItem? initial,
+    int? editIndex,
+  }) async {
     final titleCtrl = TextEditingController();
     final companyCtrl = TextEditingController();
     final periodCtrl = TextEditingController();
     final descCtrl = TextEditingController();
+    titleCtrl.text = initial?.title ?? '';
+    companyCtrl.text = initial?.company ?? '';
+    periodCtrl.text = initial?.period ?? '';
+    descCtrl.text = initial?.description ?? '';
     final formKey = GlobalKey<FormState>();
 
     final item = await showDialog<ExperienceItem>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Work Experience'),
+        title: Text(
+          editIndex == null ? 'Add Work Experience' : 'Edit Work Experience',
+        ),
         content: SizedBox(
           width: 420,
           child: Form(
@@ -136,27 +163,40 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
                 ),
               );
             },
-            child: const Text('Add'),
+            child: Text(editIndex == null ? 'Add' : 'Save'),
           ),
         ],
       ),
     );
 
     if (item != null) {
-      ref.read(resumeBuilderProvider.notifier).addExperience(item);
+      final notifier = ref.read(resumeBuilderProvider.notifier);
+      if (editIndex == null) {
+        notifier.addExperience(item);
+      } else {
+        notifier.updateExperienceAt(editIndex, item);
+      }
     }
   }
 
-  Future<void> _addEducationDialog() async {
+  Future<void> _addEducationDialog({
+    EducationItem? initial,
+    int? editIndex,
+  }) async {
     final degreeCtrl = TextEditingController();
     final instCtrl = TextEditingController();
     final periodCtrl = TextEditingController();
+    final gradeCtrl = TextEditingController();
+    degreeCtrl.text = initial?.degree ?? '';
+    instCtrl.text = initial?.institution ?? '';
+    periodCtrl.text = initial?.period ?? '';
+    gradeCtrl.text = initial?.grade ?? '';
     final formKey = GlobalKey<FormState>();
 
     final item = await showDialog<EducationItem>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Education'),
+        title: Text(editIndex == null ? 'Add Education' : 'Edit Education'),
         content: SizedBox(
           width: 420,
           child: Form(
@@ -186,6 +226,11 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
                   validator: (v) =>
                       (v?.trim().isEmpty ?? true) ? 'Required' : null,
                 ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: gradeCtrl,
+                  decoration: const InputDecoration(labelText: 'Grade'),
+                ),
               ],
             ),
           ),
@@ -203,17 +248,162 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
                   degree: degreeCtrl.text.trim(),
                   institution: instCtrl.text.trim(),
                   period: periodCtrl.text.trim(),
+                  grade: gradeCtrl.text.trim(),
                 ),
               );
             },
-            child: const Text('Add'),
+            child: Text(editIndex == null ? 'Add' : 'Save'),
           ),
         ],
       ),
     );
 
     if (item != null) {
-      ref.read(resumeBuilderProvider.notifier).addEducation(item);
+      final notifier = ref.read(resumeBuilderProvider.notifier);
+      if (editIndex == null) {
+        notifier.addEducation(item);
+      } else {
+        notifier.updateEducationAt(editIndex, item);
+      }
+    }
+  }
+
+  Future<void> _addProjectDialog({
+    ResumeProject? initial,
+    int? editIndex,
+  }) async {
+    final nameCtrl = TextEditingController(text: initial?.name ?? '');
+    final roleCtrl = TextEditingController(text: initial?.role ?? '');
+    final periodCtrl = TextEditingController(text: initial?.period ?? '');
+    final descriptionCtrl = TextEditingController(
+      text: initial?.description ?? '',
+    );
+    final technologiesCtrl = TextEditingController(
+      text: initial?.technologies.join(', ') ?? '',
+    );
+    final formKey = GlobalKey<FormState>();
+
+    final project = await showDialog<ResumeProject>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(editIndex == null ? 'Add Project' : 'Edit Project'),
+        content: SizedBox(
+          width: 420,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Project Name',
+                    ),
+                    validator: (value) =>
+                        (value?.trim().isEmpty ?? true) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: roleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Role (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: periodCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Period (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: technologiesCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Technologies (comma separated)',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: descriptionCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Description / Outcomes',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              Navigator.of(ctx).pop(
+                ResumeProject(
+                  name: nameCtrl.text.trim(),
+                  role: roleCtrl.text.trim(),
+                  period: periodCtrl.text.trim(),
+                  description: descriptionCtrl.text.trim(),
+                  technologies: technologiesCtrl.text
+                      .split(',')
+                      .map((item) => item.trim())
+                      .where((item) => item.isNotEmpty)
+                      .toList(),
+                ),
+              );
+            },
+            child: Text(editIndex == null ? 'Add' : 'Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (project != null) {
+      final notifier = ref.read(resumeBuilderProvider.notifier);
+      if (editIndex == null) {
+        notifier.addProject(project);
+      } else {
+        notifier.updateProjectAt(editIndex, project);
+      }
+    }
+  }
+
+  Future<void> _downloadPdf() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await ref
+          .read(resumeBuilderProvider.notifier)
+          .downloadPdf();
+      if (!mounted) return;
+      await FilePicker.saveFile(
+        fileName: 'resume.pdf',
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        bytes: bytes,
+      );
+    } on ApiException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(error.message ?? 'Unable to save the resume PDF.'),
+          ),
+        );
+      }
     }
   }
 
@@ -244,6 +434,18 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
       buf.writeln('\nEDUCATION');
       for (final ed in draft.education) {
         buf.writeln('${ed.degree} — ${ed.institution} (${ed.period})');
+      }
+    }
+    if (draft.projects.isNotEmpty) {
+      buf.writeln('\nPROJECTS');
+      for (final project in draft.projects) {
+        buf.writeln(project.name);
+        if (project.role.isNotEmpty) buf.writeln(project.role);
+        if (project.period.isNotEmpty) buf.writeln(project.period);
+        if (project.technologies.isNotEmpty) {
+          buf.writeln('Technologies: ${project.technologies.join(', ')}');
+        }
+        if (project.description.isNotEmpty) buf.writeln(project.description);
       }
     }
 
@@ -368,16 +570,18 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
                 for (final s in draft.skills)
                   InputChip(
                     label: Text(s),
-                    onDeleted: () => ref
-                        .read(resumeBuilderProvider.notifier)
-                        .removeSkill(s),
+                    onDeleted: () =>
+                        ref.read(resumeBuilderProvider.notifier).removeSkill(s),
                   ),
               ],
             ),
           ],
           const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 'Experience (${draft.experiences.length})',
@@ -397,16 +601,33 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
               subtitle: Text(
                 '${draft.experiences[i].company} • ${draft.experiences[i].period}',
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline_rounded),
-                onPressed: () => ref
-                    .read(resumeBuilderProvider.notifier)
-                    .removeExperienceAt(i),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit experience',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _addExperienceDialog(
+                      initial: draft.experiences[i],
+                      editIndex: i,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete experience',
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () => ref
+                        .read(resumeBuilderProvider.notifier)
+                        .removeExperienceAt(i),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 'Education (${draft.education.length})',
@@ -426,11 +647,74 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
               subtitle: Text(
                 '${draft.education[i].institution} • ${draft.education[i].period}',
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline_rounded),
-                onPressed: () => ref
-                    .read(resumeBuilderProvider.notifier)
-                    .removeEducationAt(i),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit education',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _addEducationDialog(
+                      initial: draft.education[i],
+                      editIndex: i,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete education',
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () => ref
+                        .read(resumeBuilderProvider.notifier)
+                        .removeEducationAt(i),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                'Projects (${draft.projects.length})',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              OutlinedButton.icon(
+                onPressed: _addProjectDialog,
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('Add Project'),
+              ),
+            ],
+          ),
+          for (var i = 0; i < draft.projects.length; i++)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(draft.projects[i].name),
+              subtitle: Text(
+                [
+                  draft.projects[i].role,
+                  draft.projects[i].period,
+                ].where((value) => value.isNotEmpty).join(' • '),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit project',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _addProjectDialog(
+                      initial: draft.projects[i],
+                      editIndex: i,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete project',
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () => ref
+                        .read(resumeBuilderProvider.notifier)
+                        .removeProjectAt(i),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 18),
@@ -461,6 +745,11 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
                 icon: const Icon(Icons.copy_rounded, size: 17),
                 label: const Text('Copy Text'),
               ),
+              OutlinedButton.icon(
+                onPressed: draft.isEmpty ? null : _downloadPdf,
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                label: const Text('Download PDF'),
+              ),
             ],
           ),
         ],
@@ -474,14 +763,13 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.preview_outlined,
-                color: AppColors.primaryGreen,
-              ),
+              const Icon(Icons.preview_outlined, color: AppColors.primaryGreen),
               const SizedBox(width: 8),
-              Text(
-                'Live Resume Preview',
-                style: Theme.of(context).textTheme.titleLarge,
+              Expanded(
+                child: Text(
+                  'Live Resume Preview',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
             ],
           ),
@@ -556,10 +844,7 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
             ],
             if (draft.education.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text(
-                'EDUCATION',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
+              Text('EDUCATION', style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: 6),
               for (final ed in draft.education) ...[
                 Text(
@@ -567,6 +852,29 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 Text(ed.period, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 6),
+              ],
+            ],
+            if (draft.projects.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('PROJECTS', style: Theme.of(context).textTheme.labelMedium),
+              const SizedBox(height: 6),
+              for (final project in draft.projects) ...[
+                Text(
+                  project.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (project.role.isNotEmpty || project.period.isNotEmpty)
+                  Text(
+                    [
+                      project.role,
+                      project.period,
+                    ].where((value) => value.isNotEmpty).join(' • '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (project.technologies.isNotEmpty)
+                  Text('Technologies: ${project.technologies.join(', ')}'),
+                if (project.description.isNotEmpty) Text(project.description),
                 const SizedBox(height: 6),
               ],
             ],
@@ -581,11 +889,7 @@ class _ResumeBuilderTabState extends ConsumerState<ResumeBuilderTab> {
         builder: (context, constraints) {
           if (constraints.maxWidth < 940) {
             return Column(
-              children: [
-                editorCard,
-                const SizedBox(height: 16),
-                previewCard,
-              ],
+              children: [editorCard, const SizedBox(height: 16), previewCard],
             );
           }
           return Row(

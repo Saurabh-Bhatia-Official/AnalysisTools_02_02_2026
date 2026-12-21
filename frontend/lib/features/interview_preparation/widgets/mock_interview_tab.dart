@@ -1,11 +1,14 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/section_header.dart';
 import '../providers/interview_provider.dart';
+import 'interview_configuration_panel.dart';
 
 /// Interactive Mock Interview workspace with live practice timer and AI answer evaluation.
 class MockInterviewTab extends ConsumerStatefulWidget {
@@ -38,6 +41,11 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
     _questionController = TextEditingController(
       text: widget.initialPrompt ?? '',
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(ref.read(mockInterviewProvider.notifier).loadHistory());
+      }
+    });
   }
 
   @override
@@ -108,6 +116,10 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
   @override
   Widget build(BuildContext context) {
     final mockState = ref.watch(mockInterviewProvider);
+    final settings = ref.watch(interviewSettingsProvider);
+    final canEvaluate =
+        (settings.apiKeyId?.isNotEmpty ?? false) &&
+        settings.model.trim().isNotEmpty;
     final wordCount = _answerController.text
         .trim()
         .split(RegExp(r'\s+'))
@@ -119,6 +131,8 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const InterviewConfigurationPanel(),
+          const SizedBox(height: 16),
           AppCard(
             padding: const EdgeInsets.all(24),
             child: Form(
@@ -195,8 +209,7 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
                     maxLines: 2,
                     decoration: const InputDecoration(
                       labelText: 'Interview Question Prompt',
-                      hintText:
-                          'Enter an interview question or pick one from Questions tab',
+                      hintText: 'Enter an interview question or pick one from Questions tab',
                       prefixIcon: Icon(Icons.help_outline_rounded),
                     ),
                     validator: (value) {
@@ -213,8 +226,7 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'Your Structured Response (STAR Method)',
-                      hintText:
-                          'Describe the Situation, Task, Action, and measurable Result...',
+                      hintText: 'Describe the Situation, Task, Action, and measurable Result...',
                       alignLabelWithHint: true,
                     ),
                     validator: (value) {
@@ -229,6 +241,13 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
                     '$wordCount words • ${_answerController.text.length} characters',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                  if (!canEvaluate) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Select an active AI key and model in AI Interview Setup to evaluate answers.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                   if (mockState.error != null) ...[
                     const SizedBox(height: 12),
                     Container(
@@ -262,7 +281,7 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
                       ),
                       const SizedBox(width: 12),
                       FilledButton.icon(
-                        onPressed: mockState.isEvaluating
+                        onPressed: mockState.isEvaluating || !canEvaluate
                             ? null
                             : _submitAnswer,
                         icon: mockState.isEvaluating
@@ -283,12 +302,57 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
               ),
             ),
           ),
-          if (mockState.history.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Text(
-              'Session Evaluation History',
-              style: Theme.of(context).textTheme.titleLarge,
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Session Evaluation History',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              if (mockState.isLoadingHistory)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                IconButton(
+                  tooltip: 'Refresh history',
+                  onPressed: () => ref
+                      .read(mockInterviewProvider.notifier)
+                      .loadHistory(force: true),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+            ],
+          ),
+          if (mockState.historyError != null) ...[
+            const SizedBox(height: 8),
+            AppCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      mockState.historyError!,
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => ref
+                        .read(mockInterviewProvider.notifier)
+                        .loadHistory(force: true),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
+          ] else if (!mockState.isLoadingHistory &&
+              mockState.history.isEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('No interview evaluations yet.'),
+          ],
+          if (mockState.history.isNotEmpty) ...[
             const SizedBox(height: 12),
             for (final item in mockState.history) ...[
               AppCard(
@@ -318,6 +382,18 @@ class _MockInterviewTabState extends ConsumerState<MockInterviewTab> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 10),
+                    Text(
+                      'Your Answer',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(item.userAnswer),
+                    const SizedBox(height: 10),
+                    Text(
+                      'AI Feedback',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
                     Text(
                       item.feedback,
                       style: Theme.of(context).textTheme.bodyLarge,

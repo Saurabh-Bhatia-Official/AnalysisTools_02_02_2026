@@ -1,9 +1,12 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/animated_ats_gauge.dart';
@@ -12,6 +15,8 @@ import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../models/job_listing.dart';
 import '../../../models/resume_analysis.dart';
+import '../../../repositories/repositories_provider.dart';
+import '../../authentication/providers/auth_provider.dart';
 import '../../job_matching/providers/jobs_provider.dart';
 import '../../resume_analysis/providers/analysis_provider.dart';
 import '../widgets/skills_chart_card.dart';
@@ -80,6 +85,7 @@ class AnalysisResultsScreen extends ConsumerWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
+                          _AnalysisPdfDownloadButton(analysis: analysis),
                           if (targetJob != null)
                             _ApplyForAnalyzedJobButton(
                               job: targetJob,
@@ -144,6 +150,79 @@ class AnalysisResultsScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _AnalysisPdfDownloadButton extends ConsumerStatefulWidget {
+  const _AnalysisPdfDownloadButton({required this.analysis});
+
+  final ResumeAnalysis analysis;
+
+  @override
+  ConsumerState<_AnalysisPdfDownloadButton> createState() =>
+      _AnalysisPdfDownloadButtonState();
+}
+
+class _AnalysisPdfDownloadButtonState
+    extends ConsumerState<_AnalysisPdfDownloadButton> {
+  bool _isDownloading = false;
+
+  Future<void> _download() async {
+    final accessToken = ref.read(authProvider).value?.token?.trim();
+    if (accessToken == null || accessToken.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Authentication required. Please sign in.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isDownloading = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await ref
+          .read(analysisRepositoryProvider)
+          .downloadAnalysisPdf(widget.analysis.id, accessToken: accessToken);
+      if (!mounted) return;
+      await FilePicker.saveFile(
+        fileName: 'AI-Resume-Analysis-${widget.analysis.id}.pdf',
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        bytes: bytes,
+      );
+    } on ApiException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              error.message ?? 'Unable to save the analysis report.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isDownloading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: _isDownloading ? null : _download,
+      icon: _isDownloading
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+      label: Text(_isDownloading ? 'Downloading...' : 'Download PDF'),
     );
   }
 }
@@ -271,6 +350,43 @@ class _OverviewTab extends StatelessWidget {
                   ],
                 ),
               );
+
+              if (!analysis.hasScoreBreakdown) {
+                return Column(
+                  children: [
+                    scoreCard,
+                    if (analysis.scoreExplanation.isNotEmpty ||
+                        analysis.summary.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Analysis Summary',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            if (analysis.scoreExplanation.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                analysis.scoreExplanation,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                            if (analysis.summary.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                analysis.summary,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              }
 
               if (!twoCol) {
                 return Column(

@@ -88,7 +88,7 @@ class SavedAppliedJobsScreen extends ConsumerWidget {
                       onToggleSave: () async {
                         final err = await ref
                             .read(matchingJobsProvider.notifier)
-                            .toggleSave(job.id);
+                            .toggleSave(job.id, currentlySaved: job.isSaved);
                         if (context.mounted && err != null) {
                           ScaffoldMessenger.of(context)
                               .showSnackBar(SnackBar(content: Text(err)));

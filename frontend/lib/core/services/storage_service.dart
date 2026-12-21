@@ -1,54 +1,64 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import '../constants/app_constants.dart';
+
+abstract interface class SecureTokenStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
 
 /// Persists authentication tokens, API base URL, and user preferences.
 class StorageService {
-  StorageService([this._prefs]);
+  StorageService([this._prefs, this._secureTokenStore]);
 
   final SharedPreferences? _prefs;
+  final SecureTokenStore? _secureTokenStore;
   final Map<String, Object> _memoryFallback = {};
 
-  static Future<StorageService> create() async {
+  static Future<StorageService> create({
+    SecureTokenStore? secureTokenStore,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    return StorageService(prefs);
+    final storage = StorageService(
+      prefs,
+      secureTokenStore ??
+          _FlutterSecureTokenStore(const FlutterSecureStorage()),
+    );
+    await storage._migrateLegacySession();
+    storage.getApiBaseUrl();
+    return storage;
   }
 
-  String? getToken() =>
-      _prefs?.getString(AppConstants.tokenKey) ??
-      _memoryFallback[AppConstants.tokenKey] as String?;
+  Future<String?> getToken() => _readSessionValue(AppConstants.tokenKey);
 
   Future<void> saveToken(String token) async {
-    if (_prefs != null) {
-      await _prefs.setString(AppConstants.tokenKey, token);
-    } else {
-      _memoryFallback[AppConstants.tokenKey] = token;
-    }
+    await _writeSessionValue(AppConstants.tokenKey, token);
   }
 
-  String? getRefreshToken() =>
-      _prefs?.getString(AppConstants.refreshTokenKey) ??
-      _memoryFallback[AppConstants.refreshTokenKey] as String?;
+  Future<String?> getRefreshToken() =>
+      _readSessionValue(AppConstants.refreshTokenKey);
 
   Future<void> saveRefreshToken(String? token) async {
     if (token == null) {
-      await _remove(AppConstants.refreshTokenKey);
+      await _removeSessionValue(AppConstants.refreshTokenKey);
       return;
     }
-    if (_prefs != null) {
-      await _prefs.setString(AppConstants.refreshTokenKey, token);
-    } else {
-      _memoryFallback[AppConstants.refreshTokenKey] = token;
-    }
+    await _writeSessionValue(AppConstants.refreshTokenKey, token);
   }
 
   String getApiBaseUrl() {
-    return _prefs?.getString(AppConstants.apiBaseUrlKey) ??
-        (_memoryFallback[AppConstants.apiBaseUrlKey] as String?) ??
-        AppConstants.defaultApiBaseUrl;
+    final savedUrl =
+        _prefs?.getString(AppConstants.apiBaseUrlKey) ??
+        _memoryFallback[AppConstants.apiBaseUrlKey] as String?;
+    return AppConstants.normalizeApiBaseUrl(
+      savedUrl ?? AppConstants.defaultApiBaseUrl,
+    );
   }
 
   Future<void> saveApiBaseUrl(String url) async {
-    final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
+    final normalized = AppConstants.normalizeApiBaseUrl(url);
     if (_prefs != null) {
       await _prefs.setString(AppConstants.apiBaseUrlKey, normalized);
     } else {
@@ -85,16 +95,65 @@ class StorageService {
   }
 
   Future<void> clearSession() async {
-    await _remove(AppConstants.tokenKey);
-    await _remove(AppConstants.refreshTokenKey);
+    await _removeSessionValue(AppConstants.tokenKey);
+    await _removeSessionValue(AppConstants.refreshTokenKey);
     await setGuestPreviewMode(false);
   }
 
-  Future<void> _remove(String key) async {
-    if (_prefs != null) {
-      await _prefs.remove(key);
+  Future<String?> _readSessionValue(String key) async {
+    if (_secureTokenStore != null) {
+      return _secureTokenStore.read(key);
+    }
+    return _memoryFallback[key] as String?;
+  }
+
+  Future<void> _writeSessionValue(String key, String value) async {
+    if (_secureTokenStore != null) {
+      await _secureTokenStore.write(key, value);
+    } else {
+      _memoryFallback[key] = value;
+    }
+    await _prefs?.remove(key);
+  }
+
+  Future<void> _removeSessionValue(String key) async {
+    if (_secureTokenStore != null) {
+      await _secureTokenStore.delete(key);
     } else {
       _memoryFallback.remove(key);
     }
+    await _prefs?.remove(key);
   }
+
+  Future<void> _migrateLegacySession() async {
+    if (_prefs == null || _secureTokenStore == null) return;
+
+    for (final key in [AppConstants.tokenKey, AppConstants.refreshTokenKey]) {
+      final legacyValue = _prefs.getString(key);
+      if (legacyValue == null) continue;
+
+      final secureValue = await _secureTokenStore.read(key);
+      if (secureValue == null) {
+        await _secureTokenStore.write(key, legacyValue);
+      }
+      await _prefs.remove(key);
+    }
+  }
+
+}
+
+class _FlutterSecureTokenStore implements SecureTokenStore {
+  const _FlutterSecureTokenStore(this._storage);
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
 }

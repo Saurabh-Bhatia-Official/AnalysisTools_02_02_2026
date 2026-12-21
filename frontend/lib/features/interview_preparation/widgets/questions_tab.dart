@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../models/interview_question.dart';
 import '../providers/interview_provider.dart';
+import 'interview_configuration_panel.dart';
 
 /// Question Bank tab covering Top, Technical, HR, and Role-Based interview questions.
 class QuestionsTab extends ConsumerWidget {
@@ -22,12 +24,20 @@ class QuestionsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedCategory = ref.watch(selectedQuestionCategoryProvider);
     final questionsAsync = ref.watch(interviewQuestionsProvider);
+    final settings = ref.watch(interviewSettingsProvider);
+    final canGenerate =
+        (settings.apiKeyId?.isNotEmpty ?? false) &&
+        settings.model.trim().isNotEmpty &&
+        (settings.resumeId?.isNotEmpty ?? false) &&
+        (settings.jobId?.isNotEmpty ?? false);
 
     return SingleChildScrollView(
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const InterviewConfigurationPanel(),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -49,24 +59,69 @@ class QuestionsTab extends ConsumerWidget {
                 ),
             ],
           ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: !canGenerate || questionsAsync.isLoading
+                  ? null
+                  : () => ref
+                        .read(interviewQuestionsProvider.notifier)
+                        .generate(),
+              icon: questionsAsync.isLoading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.white,
+                      ),
+                    )
+                  : const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: Text(
+                questionsAsync.isLoading
+                    ? 'Generating...'
+                    : 'Generate interview questions',
+              ),
+            ),
+          ),
           const SizedBox(height: 18),
           questionsAsync.when(
             loading: () => const LoadingStateView(
-              message: 'Fetching interview questions from API...',
+              message: 'Generating interview questions with AI...',
             ),
             error: (err, _) => ErrorStateView(
               message: err.toString(),
-              onRetry: () => ref.invalidate(interviewQuestionsProvider),
+              onRetry: () =>
+                  ref.read(interviewQuestionsProvider.notifier).generate(),
             ),
             data: (questions) {
               if (questions.isEmpty) {
-                return EmptyStateView(
-                  icon: Icons.quiz_outlined,
-                  title: 'No ${selectedCategory.label} Available',
-                  message:
-                      'Connect to the Career Portal API to load curated ${selectedCategory.label.toLowerCase()}, or switch to the Mock Interview tab to practice any custom prompt.',
-                  actionLabel: 'Practice Custom Question',
-                  onAction: () => onPracticeQuestion(''),
+                return Column(
+                  children: [
+                    EmptyStateView(
+                      icon: Icons.quiz_outlined,
+                      title: 'No ${selectedCategory.label} Generated',
+                      message: canGenerate
+                          ? 'Generate questions using the selected resume, job, and AI configuration.'
+                          : 'Select an active AI key and model, a resume, and a published job in AI Interview Setup.',
+                      actionLabel: canGenerate
+                          ? 'Generate questions'
+                          : 'Practice Custom Question',
+                      onAction: canGenerate
+                          ? () => ref
+                                .read(interviewQuestionsProvider.notifier)
+                                .generate()
+                          : () => onPracticeQuestion(''),
+                    ),
+                    if (canGenerate) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => onPracticeQuestion(''),
+                        child: const Text('Practice a custom question'),
+                      ),
+                    ],
+                  ],
                 );
               }
 

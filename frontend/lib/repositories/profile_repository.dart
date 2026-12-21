@@ -21,14 +21,27 @@ class ProfileRepository {
   }
 
   Future<UserProfile> updateProfile(UserProfile profile) async {
-    final data = await _api.put(ApiEndpoints.profile, data: profile.toJson());
+    final data = await _api.put(
+      ApiEndpoints.profile,
+      data: {
+        'fullName': profile.fullName,
+        'avatarUrl': profile.avatarUrl,
+        'headline': profile.headline,
+        'phone': profile.phone,
+        'location': profile.location,
+        'jobPreferences': profile.jobPreferences.toJson(),
+        'skills': profile.skills,
+        'experiences': profile.experiences.map((e) => e.toJson()).toList(),
+        'education': profile.education.map((e) => e.toJson()).toList(),
+      },
+    );
     if (data is Map<String, dynamic>) {
       final inner = data['profile'] is Map<String, dynamic>
           ? data['profile'] as Map<String, dynamic>
           : data;
       return UserProfile.fromJson(inner);
     }
-    return profile;
+    throw const FormatException('Unexpected profile response from API.');
   }
 
   Future<DashboardStats> fetchDashboardStats() async {
@@ -39,6 +52,6 @@ class ProfileRepository {
           : data;
       return DashboardStats.fromJson(inner);
     }
-    return const DashboardStats();
+    throw const FormatException('Unexpected dashboard response from API.');
   }
 }
