@@ -27,7 +27,7 @@ class AuthRepository {
     return _persistSessionFromResponse(data);
   }
 
-  Future<AuthSession> register({
+  Future<void> register({
     required String fullName,
     required String email,
     required String password,
@@ -40,7 +40,78 @@ class AuthRepository {
         'password': password,
       },
     );
-    return _persistSessionFromResponse(data);
+    _requireMessage(data, 'Registration response');
+  }
+
+  Future<void> verifyEmail({required String email, required String otp}) async {
+    _requireMessage(
+      await _api.post(
+        ApiEndpoints.verifyEmail,
+        data: {'email': email.trim(), 'otp': otp.trim()},
+      ),
+      'Email verification response',
+    );
+  }
+
+  Future<void> resendVerificationOtp({required String email}) async {
+    _requireMessage(
+      await _api.post(
+        ApiEndpoints.resendVerificationOtp,
+        data: {'email': email.trim()},
+      ),
+      'Verification resend response',
+    );
+  }
+
+  Future<void> forgotPassword({required String email}) async {
+    _requireMessage(
+      await _api.post(
+        ApiEndpoints.forgotPassword,
+        data: {'email': email.trim()},
+      ),
+      'Password recovery response',
+    );
+  }
+
+  Future<String> verifyPasswordResetOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final data = await _api.post(
+      ApiEndpoints.verifyResetOtp,
+      data: {'email': email.trim(), 'otp': otp.trim()},
+    );
+    if (data is! Map<String, dynamic> ||
+        data['resetToken'] is! String ||
+        (data['resetToken'] as String).trim().isEmpty) {
+      throw const FormatException(
+        'Password reset response did not include an authorization token.',
+      );
+    }
+    return (data['resetToken'] as String).trim();
+  }
+
+  Future<void> resendPasswordResetOtp({required String email}) async {
+    _requireMessage(
+      await _api.post(
+        ApiEndpoints.resendResetOtp,
+        data: {'email': email.trim()},
+      ),
+      'Password reset resend response',
+    );
+  }
+
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    _requireMessage(
+      await _api.post(
+        ApiEndpoints.resetPassword,
+        data: {'resetToken': resetToken, 'newPassword': newPassword},
+      ),
+      'Password reset response',
+    );
   }
 
   Future<AuthSession> restoreSession() async {
@@ -158,5 +229,13 @@ class AuthRepository {
     await _storage.saveRefreshToken(session.refreshToken);
     await _storage.setGuestPreviewMode(false);
     return session;
+  }
+
+  void _requireMessage(dynamic data, String responseName) {
+    if (data is! Map<String, dynamic> ||
+        data['message'] is! String ||
+        (data['message'] as String).trim().isEmpty) {
+      throw FormatException('Unexpected $responseName from API.');
+    }
   }
 }

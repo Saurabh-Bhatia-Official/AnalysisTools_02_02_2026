@@ -4,6 +4,8 @@ package com.careerportal.app.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.LocalDateTime;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +35,9 @@ public class JobRequest {
 
     @PositiveOrZero(message = "Maximum salary cannot be negative")
     private Double salaryMax;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime expiresAt;
 
     private List<@NotBlank(message = "Required skills cannot contain blank values") String> requiredSkills =
             new ArrayList<>();
@@ -99,6 +104,14 @@ public class JobRequest {
 
     public void setSalaryMax(Double salaryMax) {
         this.salaryMax = salaryMax;
+    }
+
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(LocalDateTime expiresAt) {
+        this.expiresAt = expiresAt;
     }
 
     public List<String> getRequiredSkills() {

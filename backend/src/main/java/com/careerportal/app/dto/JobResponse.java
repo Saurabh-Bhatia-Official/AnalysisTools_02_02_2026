@@ -33,7 +33,21 @@ public record JobResponse(
         boolean isApplied,
         String applicationStatus,
         String status,
-        String experienceLevel) {
+        String experienceLevel,
+        String moderationStatus,
+        LocalDateTime expiresAt) {
+
+    public JobResponse(Long id, String title, String companyName, String location,
+            String jobType, String workMode, String salaryRange, Double salaryMin,
+            Double salaryMax, String description, List<String> requiredSkills,
+            List<String> matchedSkills, List<String> missingSkills, double matchPercentage,
+            LocalDateTime postedAt, boolean isSaved, boolean isApplied,
+            String applicationStatus, String status, String experienceLevel) {
+        this(id, title, companyName, location, jobType, workMode, salaryRange,
+                salaryMin, salaryMax, description, requiredSkills, matchedSkills,
+                missingSkills, matchPercentage, postedAt, isSaved, isApplied,
+                applicationStatus, status, experienceLevel, null, null);
+    }
 
     public static JobResponse from(
             Job job,
@@ -90,7 +104,9 @@ public record JobResponse(
                 isApplied,
                 applicationStatus == null ? null : applicationStatus.name(),
                 job.getStatus() == null ? null : job.getStatus().name(),
-                job.getExperienceLevel());
+                job.getExperienceLevel(),
+                job.getModerationStatus().name(),
+                job.getExpiresAt());
     }
 
     public static List<String> parseSkills(String skills) {

@@ -32,6 +32,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final JwtService jwtService;
+    private final AccountRecoveryService accountRecoveryService;
 
     @Value("${app.admin.invitation-code:}")
     private String adminInvitationCode;
@@ -41,13 +42,15 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             UserDetailsService userDetailsService,
-            JwtService jwtService) {
+            JwtService jwtService,
+            AccountRecoveryService accountRecoveryService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
+        this.accountRecoveryService = accountRecoveryService;
     }
 
     @Transactional
@@ -66,6 +69,7 @@ public class AuthService {
         user.setName(request.getName().trim());
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setEmailVerified(false);
 
         // Assign role using invitation code
         String invitationCode = request.getInvitationCode();
@@ -90,15 +94,11 @@ public class AuthService {
         }
 
         User savedUser = userRepository.save(user);
-
-        UserDetails userDetails =
-                userDetailsService.loadUserByUsername(email);
-
-        String token = jwtService.generateToken(userDetails);
+        accountRecoveryService.issueEmailVerification(savedUser);
 
         return new AuthResponse(
-                "Registration successful",
-                token,
+                "Registration successful. Verify your email to continue.",
+                null,
                 savedUser.getId(),
                 savedUser.getName(),
                 savedUser.getEmail(),
@@ -125,10 +125,16 @@ public class AuthService {
                         HttpStatus.UNAUTHORIZED,
                         "Invalid email or password"));
 
+        if (!user.isEmailVerified()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Verify your email address before signing in.");
+        }
+
         UserDetails userDetails =
                 userDetailsService.loadUserByUsername(email);
 
-        String token = jwtService.generateToken(userDetails);
+        String token = jwtService.generateToken(userDetails, user.getTokenVersion());
 
         return new AuthResponse(
                 "Login successful",

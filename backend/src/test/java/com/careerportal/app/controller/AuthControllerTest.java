@@ -1,6 +1,8 @@
 package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.AuthResponse;
+import com.careerportal.app.dto.ApiMessageResponse;
+import com.careerportal.app.dto.ResetAuthorizationResponse;
 import com.careerportal.app.model.Role;
 import com.careerportal.app.model.User;
 import com.careerportal.app.repository.UserRepository;
@@ -8,6 +10,7 @@ import com.careerportal.app.security.JwtAuthenticationFilter;
 import com.careerportal.app.security.JwtService;
 import com.careerportal.app.security.SecurityConfig;
 import com.careerportal.app.service.AuthService;
+import com.careerportal.app.service.AccountRecoveryService;
 
 import java.util.Optional;
 
@@ -22,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,6 +46,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private AccountRecoveryService accountRecoveryService;
 
     @MockitoBean
     private UserRepository userRepository;
@@ -113,7 +120,7 @@ class AuthControllerTest {
         User user = candidateUser();
         when(jwtService.extractUsername("valid-token")).thenReturn(EMAIL);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid(eq("valid-token"), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq("valid-token"), any(UserDetails.class), anyInt()))
                 .thenReturn(true);
         when(authService.getCurrentUser(EMAIL)).thenReturn(
                 new AuthResponse.UserData(7L, "Alex Candidate", EMAIL, "CANDIDATE"));
@@ -155,7 +162,7 @@ class AuthControllerTest {
     void currentUserRejectsExpiredTokenWithUnauthorized() throws Exception {
         when(jwtService.extractUsername("expired-token")).thenReturn(EMAIL);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(candidateUser()));
-        when(jwtService.isTokenValid(eq("expired-token"), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq("expired-token"), any(UserDetails.class), anyInt()))
                 .thenReturn(false);
 
         mockMvc.perform(get("/api/auth/me")
@@ -168,6 +175,51 @@ class AuthControllerTest {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void emailVerificationEndpointIsPublicAndReturnsMessage() throws Exception {
+        when(accountRecoveryService.verifyEmail(EMAIL, "123456"))
+                .thenReturn(new ApiMessageResponse("Email verified successfully."));
+
+        mockMvc.perform(post("/api/auth/verify-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"candidate@example.com\",\"otp\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Email verified successfully."));
+    }
+
+    @Test
+    void passwordRecoveryEndpointsArePublicAndValidateTheirPayloads() throws Exception {
+        when(accountRecoveryService.requestPasswordReset(EMAIL))
+                .thenReturn(new ApiMessageResponse("If the email address is registered, a password reset code has been sent."));
+        when(accountRecoveryService.verifyPasswordResetOtp(EMAIL, "654321"))
+                .thenReturn(new ResetAuthorizationResponse("Reset code verified.", "4.secret", 600));
+        when(accountRecoveryService.resendPasswordResetOtp(EMAIL))
+                .thenReturn(new ApiMessageResponse("If the email address is registered, a password reset code has been sent."));
+        when(accountRecoveryService.resetPassword("4.secret", "new-password"))
+                .thenReturn(new ApiMessageResponse("Password reset successfully. Please sign in."));
+
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"candidate@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").exists());
+        mockMvc.perform(post("/api/auth/verify-reset-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"candidate@example.com\",\"otp\":\"654321\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resetToken").value("4.secret"))
+                .andExpect(jsonPath("$.expiresInSeconds").value(600));
+        mockMvc.perform(post("/api/auth/resend-reset-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"candidate@example.com\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resetToken\":\"4.secret\",\"newPassword\":\"new-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password reset successfully. Please sign in."));
     }
 
     private User candidateUser() {

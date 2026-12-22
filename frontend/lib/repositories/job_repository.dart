@@ -1,6 +1,7 @@
 import '../core/constants/api_endpoints.dart';
 import '../core/services/api_client.dart';
 import '../models/job_application.dart';
+import '../models/application_history_entry.dart';
 import '../models/job_draft.dart';
 import '../models/job_listing.dart';
 
@@ -32,6 +33,41 @@ class JobRepository {
       queryParameters: {'resumeId': ?resumeId},
     );
     return _extractJobs(data);
+  }
+
+  Future<List<JobListing>> fetchRecommendations({
+    int page = 0,
+    int size = 20,
+  }) async {
+    final data = await _api.get(
+      ApiEndpoints.jobRecommendations,
+      queryParameters: {'page': page, 'size': size},
+    );
+    return _extractDiscoveryJobs(data);
+  }
+
+  Future<List<JobListing>> fetchSimilarJobs(
+    String jobId, {
+    int page = 0,
+    int size = 8,
+  }) async {
+    final data = await _api.get(
+      ApiEndpoints.similarJobs(jobId),
+      queryParameters: {'page': page, 'size': size},
+    );
+    return _extractDiscoveryJobs(data);
+  }
+
+  Future<List<JobListing>> fetchTrendingJobs({
+    int days = 30,
+    int page = 0,
+    int size = 8,
+  }) async {
+    final data = await _api.get(
+      ApiEndpoints.trendingJobs,
+      queryParameters: {'days': days, 'page': page, 'size': size},
+    );
+    return _extractDiscoveryJobs(data);
   }
 
   Future<JobListing> fetchJobById(String jobId, {String? resumeId}) async {
@@ -93,8 +129,8 @@ class JobRepository {
   }
 
   Future<List<JobListing>> fetchAppliedJobs() async {
-    final data = await _api.get(ApiEndpoints.appliedJobs);
-    return _extractApplications(data)
+    final applications = await fetchMyApplications();
+    return applications
         .map(
           (application) => application.job.copyWith(
             isApplied: true,
@@ -102,6 +138,38 @@ class JobRepository {
           ),
         )
         .toList();
+  }
+
+  Future<List<JobApplication>> fetchMyApplications() async {
+    final data = await _api.get(ApiEndpoints.appliedJobs);
+    return _extractApplications(data);
+  }
+
+  Future<List<ApplicationHistoryEntry>> fetchApplicationHistory(
+    String applicationId,
+  ) async {
+    final data = await _api.get(ApiEndpoints.applicationHistory(applicationId));
+    if (data is! List) {
+      throw const FormatException('Unexpected application history response.');
+    }
+    return data.map((entry) {
+      if (entry is! Map<String, dynamic>) {
+        throw const FormatException(
+          'Unexpected application history entry response.',
+        );
+      }
+      return ApplicationHistoryEntry.fromJson(entry);
+    }).toList();
+  }
+
+  Future<JobApplication> withdrawApplication(String applicationId) async {
+    final data = await _api.patch(
+      ApiEndpoints.withdrawApplication(applicationId),
+    );
+    if (data is Map<String, dynamic>) {
+      return JobApplication.fromJson(data);
+    }
+    throw const FormatException('Unexpected withdrawal response from API.');
   }
 
   Future<List<JobListing>> fetchSavedJobs() async {
@@ -161,6 +229,20 @@ class JobRepository {
       jobs.add(JobListing.fromJson(item));
     }
     return jobs;
+  }
+
+  List<JobListing> _extractDiscoveryJobs(dynamic data) {
+    if (data is! Map<String, dynamic> || data['items'] is! List) {
+      throw const FormatException(
+        'Unexpected job discovery response from API.',
+      );
+    }
+    return (data['items'] as List).map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Unexpected job discovery item from API.');
+      }
+      return JobListing.fromJson(item);
+    }).toList();
   }
 
   List<JobApplication> _extractApplications(dynamic data) {

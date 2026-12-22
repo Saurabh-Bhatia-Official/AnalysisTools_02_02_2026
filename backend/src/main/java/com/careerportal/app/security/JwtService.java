@@ -33,11 +33,16 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails) {
+        return generateToken(userDetails, 0);
+    }
+
+    public String generateToken(UserDetails userDetails, int tokenVersion) {
 
         long currentTime = System.currentTimeMillis();
 
         return Jwts.builder()
                 .subject(userDetails.getUsername())
+                .claim("tokenVersion", tokenVersion)
                 .issuedAt(new Date(currentTime))
                 .expiration(new Date(currentTime + 1000L * 60 * 60 * 24))
                 .signWith(signingKey)
@@ -49,12 +54,26 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
+        return isTokenValid(token, userDetails, 0);
+    }
+
+    public boolean isTokenValid(
+            String token, UserDetails userDetails, int currentTokenVersion) {
         try {
             Claims claims = extractAllClaims(token);
             String username = claims.getSubject();
 
             if (!username.equals(userDetails.getUsername())) {
                 logger.warn("JWT rejected: subject does not match the loaded user");
+                return false;
+            }
+
+            Object versionClaim = claims.get("tokenVersion");
+            int tokenVersion = versionClaim instanceof Number number
+                    ? number.intValue()
+                    : 0;
+            if (tokenVersion != currentTokenVersion) {
+                logger.warn("JWT rejected: account token version has changed");
                 return false;
             }
 

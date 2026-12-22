@@ -3,15 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/analysis_results/screens/analysis_results_screen.dart';
+import '../../features/admin/screens/admin_users_screen.dart';
+import '../../features/admin/screens/job_moderation_screen.dart';
 import '../../features/authentication/providers/auth_provider.dart';
 import '../../features/authentication/screens/auth_screen.dart';
+import '../../features/authentication/screens/forgot_password_screen.dart';
+import '../../features/authentication/screens/new_password_screen.dart';
+import '../../features/authentication/screens/otp_verification_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/interview_preparation/screens/interview_prep_screen.dart';
 import '../../features/job_matching/screens/admin_jobs_screen.dart';
+import '../../features/job_matching/screens/application_history_screen.dart';
 import '../../features/job_matching/screens/job_details_screen.dart';
 import '../../features/job_matching/screens/matching_jobs_screen.dart';
 import '../../features/job_matching/screens/saved_applied_jobs_screen.dart';
+import '../../features/notifications/screens/notification_center_screen.dart';
+import '../../features/job_alerts/screens/job_alerts_screen.dart';
 import '../../models/job_listing.dart';
+import '../../models/job_application.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
 import '../../features/profile/screens/profile_setup_screen.dart';
@@ -75,12 +84,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final session = authState.value;
       final canAccess = session?.canAccessPortal ?? false;
       final onAuth = state.matchedLocation == AppRoutes.auth;
+      final isPublicAuthFlow = {
+        AppRoutes.verifyEmail,
+        AppRoutes.forgotPassword,
+        AppRoutes.verifyResetOtp,
+        AppRoutes.newPassword,
+      }.contains(state.matchedLocation);
 
-      if (state.matchedLocation == AppRoutes.adminJobs &&
+      if ({
+            AppRoutes.adminJobs,
+            AppRoutes.adminUsers,
+            AppRoutes.jobModeration,
+          }.contains(state.matchedLocation) &&
           session?.user?.role != 'ADMIN') {
         return AppRoutes.jobs;
       }
-      if (!canAccess && !onAuth) {
+      if (state.matchedLocation == AppRoutes.jobAlerts &&
+          session?.user?.role != 'CANDIDATE') {
+        return AppRoutes.jobs;
+      }
+      if (!canAccess && !onAuth && !isPublicAuthFlow) {
         return AppRoutes.auth;
       }
       if (canAccess && onAuth) {
@@ -91,8 +114,61 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.auth,
-        pageBuilder: (context, state) =>
-            _buildTransitionPage(state: state, child: const AuthScreen()),
+        pageBuilder: (context, state) {
+          final verified = state.uri.queryParameters['verified'] == 'true';
+          final reset = state.uri.queryParameters['reset'] == 'true';
+          final completeProfile =
+              state.uri.queryParameters['completeProfile'] == 'true';
+          return _buildTransitionPage(
+            state: state,
+            child: AuthScreen(
+              successMessage: verified
+                  ? 'Email verified. You can now sign in.'
+                  : reset
+                  ? 'Password reset. Sign in with your new password.'
+                  : null,
+              completeProfileAfterLogin: completeProfile,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.verifyEmail,
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: OtpVerificationScreen(
+            email: state.extra is String ? state.extra! as String : '',
+            isPasswordReset: false,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: ForgotPasswordScreen(
+            initialEmail: state.extra is String ? state.extra! as String : '',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.verifyResetOtp,
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: OtpVerificationScreen(
+            email: state.extra is String ? state.extra! as String : '',
+            isPasswordReset: true,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.newPassword,
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: NewPasswordScreen(
+            resetToken: state.extra is String ? state.extra! as String : '',
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.createProfile,
@@ -173,6 +249,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: AppRoutes.adminUsers,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const AdminUsersScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.jobModeration,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const JobModerationScreen(),
+            ),
+          ),
+          GoRoute(
             path: AppRoutes.jobDetails,
             pageBuilder: (context, state) {
               final extra = state.extra;
@@ -192,10 +282,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: AppRoutes.applicationHistoryPath,
+            pageBuilder: (context, state) {
+              final applicationId = state.pathParameters['applicationId']!;
+              final extra = state.extra;
+              return _buildTransitionPage(
+                state: state,
+                child: ApplicationHistoryScreen(
+                  applicationId: applicationId,
+                  application: extra is JobApplication ? extra : null,
+                ),
+              );
+            },
+          ),
+          GoRoute(
             path: AppRoutes.savedJobs,
             pageBuilder: (context, state) => _buildTransitionPage(
               state: state,
               child: const SavedAppliedJobsScreen(showApplied: false),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.notifications,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const NotificationCenterScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.jobAlerts,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const JobAlertsScreen(),
             ),
           ),
           GoRoute(

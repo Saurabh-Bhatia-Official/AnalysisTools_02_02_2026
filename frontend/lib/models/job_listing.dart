@@ -22,6 +22,12 @@ class JobListing {
     this.experienceLevel,
     this.salaryMin,
     this.salaryMax,
+    this.moderationStatus,
+    this.expiresAt,
+    this.relevanceScore,
+    this.recommendationReason,
+    this.applicationCount,
+    this.trendingPeriodDays,
   });
 
   final String id;
@@ -45,8 +51,33 @@ class JobListing {
   final String? experienceLevel;
   final double? salaryMin;
   final double? salaryMax;
+  final String? moderationStatus;
+  final DateTime? expiresAt;
+  final int? relevanceScore;
+  final String? recommendationReason;
+  final int? applicationCount;
+  final int? trendingPeriodDays;
 
   factory JobListing.fromJson(Map<String, dynamic> json) {
+    final nestedJob = json['job'] is Map<String, dynamic>
+        ? json['job'] as Map<String, dynamic>
+        : json;
+    return JobListing._fromJobJson(
+      nestedJob,
+      relevanceScore: (json['relevanceScore'] as num?)?.toInt(),
+      recommendationReason: json['reason']?.toString(),
+      applicationCount: (json['applicationCount'] as num?)?.toInt(),
+      trendingPeriodDays: (json['periodDays'] as num?)?.toInt(),
+    );
+  }
+
+  factory JobListing._fromJobJson(
+    Map<String, dynamic> json, {
+    int? relevanceScore,
+    String? recommendationReason,
+    int? applicationCount,
+    int? trendingPeriodDays,
+  }) {
     final minimum = (json['salaryMin'] as num?)?.toDouble();
     final maximum = (json['salaryMax'] as num?)?.toDouble();
     var salaryRange = json['salaryRange']?.toString();
@@ -89,6 +120,14 @@ class JobListing {
       experienceLevel: json['experienceLevel']?.toString(),
       salaryMin: minimum,
       salaryMax: maximum,
+      moderationStatus: json['moderationStatus']?.toString(),
+      expiresAt: json['expiresAt'] == null
+          ? null
+          : DateTime.tryParse(json['expiresAt'].toString()),
+      relevanceScore: relevanceScore,
+      recommendationReason: recommendationReason,
+      applicationCount: applicationCount,
+      trendingPeriodDays: trendingPeriodDays,
     );
   }
 
@@ -119,6 +158,12 @@ class JobListing {
       experienceLevel: experienceLevel,
       salaryMin: salaryMin,
       salaryMax: salaryMax,
+      moderationStatus: moderationStatus,
+      expiresAt: expiresAt,
+      relevanceScore: relevanceScore,
+      recommendationReason: recommendationReason,
+      applicationCount: applicationCount,
+      trendingPeriodDays: trendingPeriodDays,
     );
   }
 

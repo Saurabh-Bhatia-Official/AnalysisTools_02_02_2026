@@ -101,6 +101,18 @@ void main() {
         'resumeId': 31,
         'job': jobJson,
       };
+      final historyJson = {
+        'id': 4,
+        'applicationId': 91,
+        'previousStatus': 'APPLIED',
+        'newStatus': 'UNDER_REVIEW',
+        'changedByUserId': 3,
+        'changedByName': 'Alex Admin',
+        'changedByRole': 'ADMIN',
+        'changedAt': '2026-12-22T10:00:00',
+        'resumeVersionId': 31,
+        'resumeUploadedAt': '2026-12-20T09:00:00',
+      };
       final savedJobJson = {...jobJson, 'isSaved': true};
       final dio = Dio(BaseOptions(baseUrl: storage.getApiBaseUrl()));
       dio.httpClientAdapter = _CallbackAdapter((options) async {
@@ -110,7 +122,11 @@ void main() {
         }
 
         final path = options.uri.path;
-        final response = path == '/api/applications/my-applications'
+        final response = options.method == 'PATCH'
+            ? {...applicationJson, 'status': 'WITHDRAWN'}
+            : path == '/api/applications/91/history'
+            ? [historyJson]
+            : path == '/api/applications/my-applications'
             ? [applicationJson]
             : path == '/api/applications/jobs/42'
             ? applicationJson
@@ -172,6 +188,8 @@ void main() {
       await repository.publishJob('42');
       await repository.closeJob('42');
       await repository.deleteJob('42');
+      final history = await repository.fetchApplicationHistory('91');
+      final withdrawn = await repository.withdrawApplication('91');
 
       expect(searched.single.matchPercentage, 50);
       expect(details.requiredSkills, ['Dart', 'Flutter']);
@@ -181,6 +199,10 @@ void main() {
       expect(savedJobs.single.isSaved, isTrue);
       expect(application.resumeId, '31');
       expect(application.job.id, '42');
+      expect(history.single.previousStatus, 'APPLIED');
+      expect(history.single.changedByName, 'Alex Admin');
+      expect(history.single.resumeVersionId, '31');
+      expect(withdrawn.status, 'WITHDRAWN');
       expect(savedJob.isSaved, isTrue);
       expect(adminJobs.single.id, '42');
       expect(created.id, '42');
@@ -213,6 +235,16 @@ void main() {
       expect(requests[12].uri.path, '/api${ApiEndpoints.closeJob('42')}');
       expect(requests[13].method, 'DELETE');
       expect(requests[13].uri.path, '/api${ApiEndpoints.jobById('42')}');
+      expect(requests[14].method, 'GET');
+      expect(
+        requests[14].uri.path,
+        '/api${ApiEndpoints.applicationHistory('91')}',
+      );
+      expect(requests[15].method, 'PATCH');
+      expect(
+        requests[15].uri.path,
+        '/api${ApiEndpoints.withdrawApplication('91')}',
+      );
       expect(requests.first.headers['Authorization'], 'Bearer job-token');
     },
   );

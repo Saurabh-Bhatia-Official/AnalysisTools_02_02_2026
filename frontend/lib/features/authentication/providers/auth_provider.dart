@@ -40,10 +40,10 @@ class AuthNotifier extends AsyncNotifier<AuthSession> {
   }) async {
     state = const AsyncValue.loading();
     try {
-      final session = await ref
+      await ref
           .read(authRepositoryProvider)
           .register(fullName: fullName, email: email, password: password);
-      state = AsyncValue.data(session);
+      state = const AsyncValue.data(AuthSession());
       return null;
     } on ApiException catch (e) {
       state = const AsyncValue.data(AuthSession());

@@ -2,40 +2,49 @@ package com.careerportal.app.service;
 
 import com.careerportal.app.model.Application;
 import com.careerportal.app.model.ApplicationStatus;
+import com.careerportal.app.model.ApplicationStatusHistory;
 import com.careerportal.app.model.Job;
 import com.careerportal.app.model.JobStatus;
 import com.careerportal.app.model.Resume;
 import com.careerportal.app.model.Role;
 import com.careerportal.app.model.User;
+import com.careerportal.app.dto.ApplicationHistoryResponse;
 import com.careerportal.app.repository.ApplicationRepository;
+import com.careerportal.app.repository.ApplicationStatusHistoryRepository;
 import com.careerportal.app.repository.JobRepository;
 import com.careerportal.app.repository.ResumeRepository;
 import com.careerportal.app.repository.UserRepository;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 public class ApplicationService {
 
     private final ApplicationRepository applicationRepository;
+    private final ApplicationStatusHistoryRepository historyRepository;
     private final JobRepository jobRepository;
     private final ResumeRepository resumeRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
+            ApplicationStatusHistoryRepository historyRepository,
             JobRepository jobRepository,
             ResumeRepository resumeRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NotificationService notificationService) {
         this.applicationRepository = applicationRepository;
+        this.historyRepository = historyRepository;
         this.jobRepository = jobRepository;
         this.resumeRepository = resumeRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -44,7 +53,7 @@ public class ApplicationService {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Job not found."));
-        if (job.getStatus() != JobStatus.PUBLISHED) {
+        if (!job.isAvailableAt(LocalDateTime.now())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "You can apply only for published jobs.");
         }
@@ -60,7 +69,9 @@ public class ApplicationService {
         application.setJob(job);
         application.setResumeId(resume.getId());
         application.setStatus(ApplicationStatus.APPLIED);
-        return applicationRepository.save(application);
+        Application saved = applicationRepository.save(application);
+        recordStatusChange(saved, null, ApplicationStatus.APPLIED, candidate);
+        return saved;
     }
 
     public List<Application> getMyApplications(String email) {
@@ -74,6 +85,57 @@ public class ApplicationService {
                         applicationId, candidate.getId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Application not found."));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApplicationHistoryResponse> getApplicationHistory(
+            Long applicationId, String email) {
+        User actor = findUser(email);
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Application not found."));
+
+        boolean canView = switch (actor.getRole()) {
+            case CANDIDATE -> application.getCandidate().getId().equals(actor.getId());
+            case ADMIN -> application.getJob().getCreatedBy() != null
+                    && application.getJob().getCreatedBy().getId().equals(actor.getId());
+        };
+        if (!canView) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Application not found.");
+        }
+
+        return historyRepository
+                .findByApplication_IdOrderByChangedAtAscIdAsc(applicationId)
+                .stream()
+                .map(ApplicationHistoryResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public Application withdrawApplication(Long applicationId, String email) {
+        User candidate = getCandidate(email);
+        Application application = applicationRepository
+                .findByIdAndCandidateIdForUpdate(applicationId, candidate.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Application not found."));
+
+        if (application.getStatus() == ApplicationStatus.WITHDRAWN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "This application has already been withdrawn.");
+        }
+        if (application.getStatus() == ApplicationStatus.ACCEPTED
+                || application.getStatus() == ApplicationStatus.REJECTED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Applications in a final status cannot be withdrawn.");
+        }
+
+        ApplicationStatus previousStatus = application.getStatus();
+        application.setStatus(ApplicationStatus.WITHDRAWN);
+        Application saved = applicationRepository.save(application);
+        recordStatusChange(saved, previousStatus, ApplicationStatus.WITHDRAWN, candidate);
+        return saved;
     }
 
     public List<Application> getApplicationsForAdmin(String email) {
@@ -92,8 +154,14 @@ public class ApplicationService {
                     HttpStatus.BAD_REQUEST, "Application status is required.");
         }
 
+        if (newStatus == ApplicationStatus.WITHDRAWN) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Candidates withdraw their own applications.");
+        }
+
         Application application = applicationRepository
-                .findById(applicationId)
+                .findByIdForUpdate(applicationId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Application not found."));
 
@@ -103,8 +171,40 @@ public class ApplicationService {
                     HttpStatus.NOT_FOUND, "Application not found.");
         }
 
+        if (application.getStatus() == ApplicationStatus.WITHDRAWN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "A withdrawn application cannot be reopened.");
+        }
+        ApplicationStatus previousStatus = application.getStatus();
+        if (previousStatus == newStatus) {
+            return application;
+        }
         application.setStatus(newStatus);
-        return applicationRepository.save(application);
+        Application saved = applicationRepository.save(application);
+        recordStatusChange(saved, previousStatus, newStatus, admin);
+        return saved;
+    }
+
+    private void recordStatusChange(
+            Application application,
+            ApplicationStatus previousStatus,
+            ApplicationStatus newStatus,
+            User actor) {
+        ApplicationStatusHistory history = new ApplicationStatusHistory();
+        history.setApplication(application);
+        history.setPreviousStatus(previousStatus);
+        history.setNewStatus(newStatus);
+        history.setChangedBy(actor);
+        history.setResumeVersionId(application.getResumeId());
+        if (application.getResumeId() != null) {
+            resumeRepository.findById(application.getResumeId())
+                    .map(Resume::getUploadedAt)
+                    .ifPresent(history::setResumeUploadedAt);
+        }
+        ApplicationStatusHistory saved = historyRepository.save(history);
+        if (saved != null) {
+            notificationService.applicationStatusChanged(application, saved);
+        }
     }
 
     private Resume selectResume(Long candidateId, Long resumeId) {

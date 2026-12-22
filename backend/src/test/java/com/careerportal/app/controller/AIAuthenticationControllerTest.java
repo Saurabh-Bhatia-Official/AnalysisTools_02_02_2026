@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -81,7 +82,7 @@ class AIAuthenticationControllerTest {
 
         when(jwtService.extractUsername(VALID_TOKEN)).thenReturn(EMAIL);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid(eq(VALID_TOKEN), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq(VALID_TOKEN), any(UserDetails.class), anyInt()))
                 .thenReturn(true);
     }
 

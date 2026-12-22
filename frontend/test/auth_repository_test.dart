@@ -7,12 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/core/constants/api_endpoints.dart';
 import 'package:frontend/core/constants/app_constants.dart';
+import 'package:frontend/core/routing/app_routes.dart';
 import 'package:frontend/core/services/api_client.dart';
 import 'package:frontend/core/services/api_exception.dart';
 import 'package:frontend/core/services/storage_service.dart';
 import 'package:frontend/features/authentication/screens/auth_screen.dart';
+import 'package:frontend/features/authentication/screens/forgot_password_screen.dart';
+import 'package:frontend/features/authentication/screens/new_password_screen.dart';
+import 'package:frontend/features/authentication/screens/otp_verification_screen.dart';
 import 'package:frontend/repositories/auth_repository.dart';
 import 'package:frontend/repositories/repositories_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/in_memory_secure_token_store.dart';
@@ -88,43 +93,163 @@ Map<String, dynamic> _authPayload() => {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'login and registration preserve their existing API contracts',
-    () async {
-      final requests = <RequestOptions>[];
-      final harness = await _createHarness((options) async {
-        requests.add(options);
-        return _jsonResponse(_authPayload());
-      });
+  test('registration starts verification without creating a session', () async {
+    final requests = <RequestOptions>[];
+    final harness = await _createHarness((options) async {
+      requests.add(options);
+      return options.uri.path.endsWith('/register')
+          ? _jsonResponse({
+              'message':
+                  'Registration successful. Verify your email to continue.',
+              'token': null,
+              'user': {
+                'id': 42,
+                'fullName': 'Alex Candidate',
+                'email': 'alex@example.com',
+                'role': 'CANDIDATE',
+              },
+            })
+          : _jsonResponse(_authPayload());
+    });
 
-      final login = await harness.repository.login(
-        email: 'alex@example.com',
-        password: 'password',
+    final login = await harness.repository.login(
+      email: 'alex@example.com',
+      password: 'password',
+    );
+    await harness.repository.register(
+      fullName: 'Alex Candidate',
+      email: 'alex@example.com',
+      password: 'password',
+    );
+
+    expect(login.isAuthenticated, isTrue);
+    expect(requests[0].method, 'POST');
+    expect(requests[0].uri.path, '/api${ApiEndpoints.login}');
+    expect(_decodeBody(requests[0].data), {
+      'email': 'alex@example.com',
+      'password': 'password',
+    });
+    expect(requests[1].method, 'POST');
+    expect(requests[1].uri.path, '/api${ApiEndpoints.register}');
+    expect(_decodeBody(requests[1].data), {
+      'name': 'Alex Candidate',
+      'email': 'alex@example.com',
+      'password': 'password',
+    });
+    expect(await harness.storage.getToken(), 'issued-token');
+  });
+
+  test('recovery actions use the connected public auth endpoints', () async {
+    final requests = <RequestOptions>[];
+    final harness = await _createHarness((options) async {
+      requests.add(options);
+      if (options.uri.path.endsWith('/verify-reset-otp')) {
+        return _jsonResponse({
+          'message': 'Reset code verified.',
+          'resetToken': '7.secret',
+        });
+      }
+      return _jsonResponse({'message': 'Request accepted.'});
+    });
+
+    await harness.repository.verifyEmail(
+      email: 'alex@example.com',
+      otp: '123456',
+    );
+    await harness.repository.resendVerificationOtp(email: 'alex@example.com');
+    await harness.repository.forgotPassword(email: 'alex@example.com');
+    final resetToken = await harness.repository.verifyPasswordResetOtp(
+      email: 'alex@example.com',
+      otp: '654321',
+    );
+    await harness.repository.resendPasswordResetOtp(email: 'alex@example.com');
+    await harness.repository.resetPassword(
+      resetToken: resetToken,
+      newPassword: 'new-password',
+    );
+
+    expect(resetToken, '7.secret');
+    expect(requests.map((request) => request.uri.path).toList(), [
+      '/api${ApiEndpoints.verifyEmail}',
+      '/api${ApiEndpoints.resendVerificationOtp}',
+      '/api${ApiEndpoints.forgotPassword}',
+      '/api${ApiEndpoints.verifyResetOtp}',
+      '/api${ApiEndpoints.resendResetOtp}',
+      '/api${ApiEndpoints.resetPassword}',
+    ]);
+    expect(_decodeBody(requests.first.data), {
+      'email': 'alex@example.com',
+      'otp': '123456',
+    });
+    expect(_decodeBody(requests.last.data), {
+      'resetToken': '7.secret',
+      'newPassword': 'new-password',
+    });
+    expect(await harness.storage.getToken(), isNull);
+  });
+
+  test(
+    'registration does not persist the response token as a session',
+    () async {
+      final harness = await _createHarness(
+        (options) async => _jsonResponse({
+          'message': 'Registration successful. Verify your email to continue.',
+          'token': null,
+          'user': {
+            'id': 42,
+            'fullName': 'Alex Candidate',
+            'email': 'alex@example.com',
+            'role': 'CANDIDATE',
+          },
+        }),
       );
-      final registration = await harness.repository.register(
+
+      await harness.repository.register(
         fullName: 'Alex Candidate',
         email: 'alex@example.com',
-        password: 'password',
+        password: 'candidate-password',
       );
 
-      expect(login.isAuthenticated, isTrue);
-      expect(registration.isAuthenticated, isTrue);
-      expect(requests[0].method, 'POST');
-      expect(requests[0].uri.path, '/api${ApiEndpoints.login}');
-      expect(_decodeBody(requests[0].data), {
-        'email': 'alex@example.com',
-        'password': 'password',
-      });
-      expect(requests[1].method, 'POST');
-      expect(requests[1].uri.path, '/api${ApiEndpoints.register}');
-      expect(_decodeBody(requests[1].data), {
-        'name': 'Alex Candidate',
-        'email': 'alex@example.com',
-        'password': 'password',
-      });
-      expect(await harness.storage.getToken(), 'issued-token');
+      expect(await harness.storage.getToken(), isNull);
     },
   );
+
+  test('maps recovery HTTP status codes to useful error states', () async {
+    final cases = <int, bool Function(ApiException)>{
+      400: (error) => error.isBadRequest,
+      401: (error) => error.isUnauthorized,
+      403: (error) => error.isForbidden,
+      404: (error) => error.isNotFound,
+      409: (error) => error.isConflict,
+      429: (error) => error.isRateLimited,
+      500: (error) => error.isServerError,
+    };
+    for (final entry in cases.entries) {
+      final harness = await _createHarness(
+        (options) async => _jsonResponse({
+          'status': entry.key,
+          'message': 'Recovery request rejected.',
+        }, statusCode: entry.key),
+      );
+
+      await expectLater(
+        harness.repository.verifyEmail(
+          email: 'alex@example.com',
+          otp: '123456',
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((error) => error.statusCode, 'statusCode', entry.key)
+              .having(
+                (error) => error.message,
+                'message',
+                'Recovery request rejected.',
+              )
+              .having(entry.value, 'status flag', isTrue),
+        ),
+      );
+    }
+  });
 
   test('health check calls the public backend route', () async {
     RequestOptions? request;
@@ -342,41 +467,262 @@ void main() {
     expect(await harness.storage.getToken(), 'saved-token');
   });
 
-  testWidgets(
-    'unsupported Google and password reset actions are clearly disabled',
-    (tester) async {
-      tester.view.physicalSize = const Size(1200, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('forgot password opens the recovery screen', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
 
-      final storage = StorageService();
-      final repository = AuthRepository(
-        apiClient: ApiClient(storageService: storage),
-        storageService: storage,
-      );
+    final storage = StorageService();
+    final repository = AuthRepository(
+      apiClient: ApiClient(storageService: storage),
+      storageService: storage,
+    );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [authRepositoryProvider.overrideWithValue(repository)],
-          child: const MaterialApp(home: AuthScreen()),
+    final router = GoRouter(
+      initialLocation: AppRoutes.auth,
+      routes: [
+        GoRoute(
+          path: AppRoutes.auth,
+          builder: (context, state) => const AuthScreen(),
         ),
-      );
-      await tester.pumpAndSettle();
+        GoRoute(
+          path: AppRoutes.forgotPassword,
+          builder: (context, state) => ForgotPasswordScreen(
+            initialEmail: state.extra is String ? state.extra! as String : '',
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      final googleButton = tester.widget<OutlinedButton>(
-        find.widgetWithText(OutlinedButton, 'Google sign-in unavailable'),
-      );
-      expect(googleButton.onPressed, isNull);
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recover your account'), findsOneWidget);
+    expect(find.text('Send recovery code'), findsOneWidget);
+  });
 
-      await tester.tap(find.text('Forgot password?'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('email delivery is not configured'),
-        findsOneWidget,
-      );
-      expect(find.text('Send Reset Link'), findsNothing);
-    },
-  );
+  testWidgets('registration verification returns the user to login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final harness = await _createHarness((options) async {
+      if (options.uri.path.endsWith('/register')) {
+        return _jsonResponse({
+          'message': 'Registration successful. Verify your email to continue.',
+          'token': null,
+          'user': {
+            'id': 42,
+            'fullName': 'Alex Candidate',
+            'email': 'alex@example.com',
+            'role': 'CANDIDATE',
+          },
+        });
+      }
+      if (options.uri.path.endsWith('/verify-email')) {
+        return _jsonResponse({'message': 'Email verified successfully.'});
+      }
+      return _jsonResponse(_authPayload());
+    });
+    final router = GoRouter(
+      initialLocation: AppRoutes.auth,
+      routes: [
+        GoRoute(
+          path: AppRoutes.auth,
+          builder: (context, state) => AuthScreen(
+            successMessage: state.uri.queryParameters['verified'] == 'true'
+                ? 'Email verified. You can now sign in.'
+                : null,
+            completeProfileAfterLogin:
+                state.uri.queryParameters['completeProfile'] == 'true',
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.verifyEmail,
+          builder: (context, state) => OtpVerificationScreen(
+            email: state.extra as String,
+            isPasswordReset: false,
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.jobs,
+          builder: (context, state) => const Text('Signed in'),
+        ),
+        GoRoute(
+          path: AppRoutes.createProfile,
+          builder: (context, state) => const Text('Create profile'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(harness.repository),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Alex Candidate');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'alex@example.com',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'candidate-password',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      'candidate-password',
+    );
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check your inbox'), findsOneWidget);
+    expect(await harness.storage.getToken(), isNull);
+    await tester.enterText(find.byType(TextFormField).last, '123456');
+    await tester.tap(find.widgetWithText(FilledButton, 'Verify email'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign In to Portal'), findsOneWidget);
+    expect(find.text('Email verified. You can now sign in.'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'alex@example.com',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'candidate-password',
+    );
+    await tester.tap(find.text('Sign In to Portal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create profile'), findsOneWidget);
+    expect(await harness.storage.getToken(), 'issued-token');
+  });
+
+  testWidgets('password recovery resets the password and returns to login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final harness = await _createHarness((options) async {
+      if (options.uri.path.endsWith('/forgot-password')) {
+        return _jsonResponse({
+          'message':
+              'If the email address is registered, a code has been sent.',
+        });
+      }
+      if (options.uri.path.endsWith('/verify-reset-otp')) {
+        return _jsonResponse({
+          'message': 'Reset code verified.',
+          'resetToken': '42.secret',
+          'expiresInSeconds': 600,
+        });
+      }
+      if (options.uri.path.endsWith('/reset-password')) {
+        return _jsonResponse({'message': 'Password reset successfully.'});
+      }
+      return _jsonResponse(_authPayload());
+    });
+    final router = GoRouter(
+      initialLocation: AppRoutes.auth,
+      routes: [
+        GoRoute(
+          path: AppRoutes.auth,
+          builder: (context, state) => AuthScreen(
+            successMessage: state.uri.queryParameters['reset'] == 'true'
+                ? 'Password reset. Sign in with your new password.'
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.forgotPassword,
+          builder: (context, state) => ForgotPasswordScreen(
+            initialEmail: state.extra is String ? state.extra! as String : '',
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.verifyResetOtp,
+          builder: (context, state) => OtpVerificationScreen(
+            email: state.extra as String,
+            isPasswordReset: true,
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.newPassword,
+          builder: (context, state) =>
+              NewPasswordScreen(resetToken: state.extra as String),
+        ),
+        GoRoute(
+          path: AppRoutes.jobs,
+          builder: (context, state) => const Text('Signed in'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(harness.repository),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'alex@example.com',
+    );
+    await tester.tap(find.text('Send recovery code'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter your recovery code'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '654321');
+    await tester.tap(find.widgetWithText(FilledButton, 'Verify code'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a new password'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'new-password');
+    await tester.enterText(find.byType(TextFormField).at(1), 'new-password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset password'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign In to Portal'), findsOneWidget);
+    expect(
+      find.text('Password reset. Sign in with your new password.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'alex@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'new-password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign In to Portal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Signed in'), findsOneWidget);
+    expect(await harness.storage.getToken(), 'issued-token');
+  });
 
   testWidgets(
     'shows session restoration network errors without clearing token',

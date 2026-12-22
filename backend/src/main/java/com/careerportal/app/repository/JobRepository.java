@@ -3,8 +3,13 @@ package com.careerportal.app.repository;
 
 import com.careerportal.app.model.Job;
 import com.careerportal.app.model.JobStatus;
+import com.careerportal.app.model.JobModerationStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import java.time.LocalDateTime;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,16 +22,57 @@ public interface JobRepository extends JpaRepository<Job, Long> {
 
         List<Job> findByStatus(JobStatus status);
 
+        Page<Job> findByStatusAndPublishedAtGreaterThanEqualAndPublishedAtLessThanEqualOrderByPublishedAtAscIdAsc(
+                        JobStatus status,
+                        java.time.LocalDateTime publishedAtFrom,
+                        java.time.LocalDateTime publishedAtTo,
+                        Pageable pageable);
+
         List<Job> findByCreatedByIdAndStatus(
                         Long adminId, JobStatus status);
 
         Optional<Job> findByIdAndCreatedById(
                         Long jobId, Long adminId);
 
+        @Query("select j from Job j where j.status = com.careerportal.app.model.JobStatus.PUBLISHED "
+                        + "and (j.moderationStatus = com.careerportal.app.model.JobModerationStatus.APPROVED "
+                        + "or j.moderationStatus is null) "
+                        + "and (j.expiresAt is null or j.expiresAt > :now) "
+                        + "order by j.publishedAt desc, j.id desc")
+        List<Job> findEligiblePublishedJobs(@Param("now") LocalDateTime now);
+
+        @Query("select j from Job j where j.id = :jobId "
+                        + "and j.status = com.careerportal.app.model.JobStatus.PUBLISHED "
+                        + "and (j.moderationStatus = com.careerportal.app.model.JobModerationStatus.APPROVED "
+                        + "or j.moderationStatus is null) "
+                        + "and (j.expiresAt is null or j.expiresAt > :now)")
+        Optional<Job> findEligiblePublishedById(
+                        @Param("jobId") Long jobId, @Param("now") LocalDateTime now);
+
+        @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select j from Job j where j.id = :jobId")
+        Optional<Job> findByIdForUpdate(@Param("jobId") Long jobId);
+
+        @Query("select j from Job j where "
+                        + "(:jobStatus is null or j.status = :jobStatus) and "
+                        + "(:moderationStatus is null or j.moderationStatus = :moderationStatus) and "
+                        + "(:search is null or :search = '' or "
+                        + "lower(j.title) like lower(concat('%', :search, '%')) or "
+                        + "lower(j.companyName) like lower(concat('%', :search, '%')) or "
+                        + "lower(j.location) like lower(concat('%', :search, '%'))) ")
+        Page<Job> searchForModeration(
+                        @Param("jobStatus") JobStatus jobStatus,
+                        @Param("moderationStatus") JobModerationStatus moderationStatus,
+                        @Param("search") String search,
+                        Pageable pageable);
+
         // Search and filter published jobs
         @Query("""
                         SELECT j FROM Job j
                         WHERE j.status = :status
+                        AND (j.moderationStatus = com.careerportal.app.model.JobModerationStatus.APPROVED
+                             OR j.moderationStatus IS NULL)
+                        AND (j.expiresAt IS NULL OR j.expiresAt > CURRENT_TIMESTAMP)
                         AND (
                             :keyword IS NULL OR :keyword = ''
                             OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword, '%'))

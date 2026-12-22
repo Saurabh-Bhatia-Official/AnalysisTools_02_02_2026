@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/services/api_client.dart';
 import '../core/services/storage_service.dart';
 import 'analysis_repository.dart';
+import 'admin_repository.dart';
 import 'ai_provider_key_repository.dart';
 import 'auth_repository.dart';
 import 'interview_repository.dart';
 import 'job_repository.dart';
+import 'job_alert_repository.dart';
+import 'notification_repository.dart';
 import 'profile_repository.dart';
 import 'progress_repository.dart';
 import 'resume_repository.dart';
@@ -41,6 +44,18 @@ final aiProviderKeyRepositoryProvider = Provider<AIProviderKeyRepository>(
 
 final jobRepositoryProvider = Provider<JobRepository>(
   (ref) => JobRepository(ref.watch(apiClientProvider)),
+);
+
+final adminRepositoryProvider = Provider<AdminRepository>(
+  (ref) => AdminRepository(ref.watch(apiClientProvider)),
+);
+
+final notificationRepositoryProvider = Provider<NotificationRepository>(
+  (ref) => NotificationRepository(ref.watch(apiClientProvider)),
+);
+
+final jobAlertRepositoryProvider = Provider<JobAlertRepository>(
+  (ref) => JobAlertRepository(ref.watch(apiClientProvider)),
 );
 
 final interviewRepositoryProvider = Provider<InterviewRepository>(

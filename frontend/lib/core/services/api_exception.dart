@@ -6,6 +6,11 @@ class ApiException implements Exception {
     this.isNetworkError = false,
     this.isUnauthorized = false,
     this.isForbidden = false,
+    this.isBadRequest = false,
+    this.isNotFound = false,
+    this.isConflict = false,
+    this.isRateLimited = false,
+    this.isServerError = false,
     this.isRetryable = false,
   });
 
@@ -14,6 +19,11 @@ class ApiException implements Exception {
   final bool isNetworkError;
   final bool isUnauthorized;
   final bool isForbidden;
+  final bool isBadRequest;
+  final bool isNotFound;
+  final bool isConflict;
+  final bool isRateLimited;
+  final bool isServerError;
   final bool isRetryable;
 
   @override

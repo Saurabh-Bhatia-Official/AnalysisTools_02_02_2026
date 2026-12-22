@@ -1,18 +1,24 @@
 # Career Portal Frontend/Backend API Integration Audit
 
-**Audit date:** 2026-12-16
+**Audit date:** 2026-12-22
 **Scope:** Flutter source under `frontend/lib` and Spring Boot source under `backend/src/main`; source review plus automated tests.
 
-## Current status after Phase 12 (final regression audit)
+## Current status after Phase 4 (Modules 27 and 50)
 
-The current Flutter repositories contain **43 API call sites**; Spring Boot has **56 REST handler mappings**. Every Flutter call has a backend route with a matching method and request shape. The API-key activation call site selects one of two matching PATCH routes. Twelve backend handlers have no Flutter caller; the final section lists them for product-owner confirmation. No duplicate method/path mapping was identified.
+Flutter repositories contain **65 HTTP call sites**; Spring Boot has **84 HTTP handler mappings**. These include Modules 27 and 50, existing authentication, and Phase 2/3 integration. The no-caller inventory later in this file reflects an earlier Phase 12 baseline and has not been recomputed for newer modules.
 
-- Database credentials, JWT signing key, and AI-key encryption key come from environment configuration. Production CORS requires explicit HTTPS origins, and production Flutter builds require an HTTPS `API_BASE_URL`.
+- JWT signing key, AI-key encryption key, production CORS, and production Flutter API URL use environment configuration. The local `application.properties` still contains a local PostgreSQL connection configuration; deployments should supply database settings through protected configuration.
 - Flutter tokens use platform secure storage, with migration from legacy SharedPreferences. Logout clears local credentials; it does not revoke a stateless JWT.
-- Password reset and Google sign-in remain deliberately unavailable. `GET /api/health` is a public liveness check, not a database/provider readiness check.
-- Candidate-scoped services resolve the authenticated principal and constrain resume, analysis, API-key, application, profile, progress, interview-history, and resume-builder access by ownership/role.
+- Email verification and password recovery are implemented; Google sign-in remains unavailable. `GET /api/health` is a public liveness check, not a database/provider readiness check.
+- Candidate-scoped services resolve the authenticated principal and constrain resume, analysis, API-key, application and application-history, profile, progress, interview-history, and resume-builder access by ownership/role.
+- Notification reads, counts, read operations, and deletes are scoped to the authenticated recipient. Job alert CRUD is restricted to the candidate role and to alerts owned by that candidate.
+- Recommendations, similar jobs, and trending are candidate-only; admin search, role/status changes, and job moderation require an active administrator on the server. Suspended accounts are denied at login and JWT authentication, and account/role changes invalidate old tokens.
+- Administrator changes are audit logged in the same transaction. The last active admin and self-account protections are enforced by the backend.
+- Application status and job alert notifications are stored in the in-app center only. Email and push notifications are not supported by these Phase 3 modules.
 - Backend error responses are consistent for security, validation, and status exceptions; AI-provider failures retain provider-specific details. Flutter rejects malformed successful list/auth payloads.
-- Full backend and Flutter tests pass. `flutter analyze` reports 45 info-level deprecation notices and exits nonzero; there are no warnings or errors.
+- Final Phase 4 full suites pass: 148 backend tests and 58 Flutter tests. Full Dart analysis reports 55 info-level Flutter Material import deprecation notices and no warnings or errors.
+
+Modules 46/45/44 and their earlier test totals remain in the Phase 3 follow-up. The Phase 2 follow-up preserves its test totals from the time that work completed.
 
 Earlier Phase 1–12 sections retain implementation history. The final regression section below supersedes their incremental counts, test totals, and historical endpoint findings.
 
@@ -365,3 +371,188 @@ The route counts remain 43 Flutter repository API call sites and 56 Spring REST 
 - No application code was changed during this final audit. The only audit-time changes are this report and the upload ignore rule; all prior local work remains in place.
 - The worktree contains **83 tracked changed entries** and **86 untracked entries**, with **0 staged entries**. Review and curate those phase deliverables before staging.
 - **GitHub push readiness: NOT READY.** Do not push until the full diff and untracked files are reviewed, the approved secret scan is clean, and production configuration/deployment hardening is complete. No commit, push, merge, or branch switch was performed.
+
+## Phase 2 follow-up: Module 43 Application History and Module 42 Withdrawal
+
+### Backend and persistence
+
+- Added `application_status_history` as an append-only table. Each row stores the application, nullable previous status, new status, acting user, change time, and the selected resume record ID plus its upload timestamp when available.
+- Creating an application records the initial `null → APPLIED` event. Existing admin status changes and candidate withdrawal record history in the same transaction as the application update. Repeating an unchanged admin status does not add a duplicate event.
+- Candidate history reads are scoped to the authenticated candidate. Admin history reads are restricted to applications for jobs owned by that admin. Unauthorized application IDs return 404. Status updates and withdrawals lock the application row with a pessimistic write lock.
+- Withdrawal is permitted from active statuses. `ACCEPTED`, `REJECTED`, and `WITHDRAWN` cannot be withdrawn; a duplicate withdrawal returns 409. Admins cannot set `WITHDRAWN` or reopen a withdrawn application.
+- `ApplicationStatus.WITHDRAWN` is stored using the existing string enum mapping. The existing `spring.jpa.hibernate.ddl-auto=update` setting creates the history table and updates schema on startup; this project has no migration framework, so no migration file was added.
+- The test application context uses H2 and now verifies that application history rows persist with their actor and resume snapshot. The full test suite did not connect to a live PostgreSQL server. The runtime PostgreSQL configuration remains in `application.properties`; use protected deployment configuration rather than local credentials in production.
+
+### API integration
+
+Current measured totals are **49 Flutter repository call sites** and **64 Spring REST mappings**. The new calls map as follows:
+
+| Method and path | Authorization | Result |
+|---|---|---|
+| `GET /api/applications/{applicationId}/history` | Candidate owner or admin who owns the job | Ordered status history, actor and resume snapshot |
+| `PATCH /api/applications/{applicationId}/withdraw` | Candidate role and application owner | Updated `ApplicationResponse` with `status: "WITHDRAWN"` |
+
+Example history response:
+
+```json
+[
+  {
+    "id": 4,
+    "applicationId": 91,
+    "previousStatus": "APPLIED",
+    "newStatus": "UNDER_REVIEW",
+    "changedByUserId": 3,
+    "changedByName": "Alex Admin",
+    "changedByRole": "ADMIN",
+    "changedAt": "2026-12-22T10:00:00",
+    "resumeVersionId": 31,
+    "resumeUploadedAt": "2026-12-20T09:00:00"
+  }
+]
+```
+
+Withdrawal has no request body. A successful response uses the existing application DTO shape (`id`, `status`, `appliedAt`, `resumeId`, and the existing `job` DTO). Foreign application IDs return 404; duplicate or final-state withdrawal requests return 409.
+
+Flutter now fetches full application records for the Applied Jobs screen, shows a history timeline with loading/empty/error states, and presents a confirmation dialog before withdrawal. After success it refreshes application lists and history state and shows a message. Saved Jobs continues to use its existing API and behavior.
+
+### Verification
+
+- `mvn test`: **125 tests passed, 0 failures, 0 errors**.
+- `flutter test`: **53 tests passed**.
+- Scoped `dart analyze` on changed Flutter files: **6 info-level deprecation notices**, all for the existing Flutter Material import convention; **0 warnings and 0 errors**.
+- `git diff --check`: passed with no whitespace errors.
+- The Phase 12 endpoint no-caller inventory above is historical and predates Modules 20/21 and Phase 2. The 49/64 totals record the measured counts at Phase 2 completion; Phase 3 recorded 57/75. Phase 4 now has 65 Flutter repository HTTP call sites and 84 Spring HTTP handler mappings.
+- No Phase 3 or Phase 4 work was started. No commit, push, merge, or publish was performed.
+
+## Phase 3 follow-up: In-app notifications and job alerts (Modules 46, 45, 44)
+
+The section above is the current status. Historical Phase 1–12 headings earlier in this audit are retained as implementation history.
+
+### Module 46 — In-app notification center
+
+- Added a `Notification` entity with recipient, title, message, notification type, related entity type/ID, read state, creation/read timestamps, and a unique deduplication key. Recipient/time and recipient/read indexes support listing and unread counts.
+- Added recipient-scoped paginated listing (page size capped at 100), unread count, mark-one-read, mark-all-read, delete-one, and clear-all operations. Missing/foreign notification IDs return 404.
+- Flutter has a notification center with pagination, unread badge, read/unread styling, mark-all-read, delete/clear, and loading/empty/error/retry states.
+
+### Module 45 — Application status notifications
+
+- `ApplicationService` creates an in-app notification after each persisted application history event (initial application, admin status change, or candidate withdrawal). Notification creation shares the status/history transaction.
+- The event key uses the persisted history ID, preventing duplicate notifications for the same history event. The notification stores `APPLICATION_STATUS`, `APPLICATION`, and the application ID.
+- Tapping a status notification marks it read, invalidates application/history state, and opens the existing application history screen. Missing or unsupported related data displays an error message; job alert items load the real job before navigating.
+
+### Module 44 — Job alert subscriptions
+
+- Added candidate-owned alert CRUD and active status APIs. Criteria include keywords, title, location, job type, experience level, and skills. At least one matching preference is required.
+- `Job.publishedAt` is stamped when a job transitions to published. An indexed scheduled processor checks active alerts at a configurable 60-second default interval, locks the alert and candidate user while processing, pages newly published jobs, and sends matches through Module 46.
+- Configured filters are combined; comma/semicolon/pipe separated keywords match any term, and skill preferences match any required job skill. A candidate/job deduplication key prevents duplicate notifications across repeated processing and overlapping alerts. Reactivating an alert advances its cursor to the current time.
+- Flutter provides an authenticated create/edit/list/activate/deactivate/delete screen backed by the job-alert APIs.
+
+### API integration
+
+| Method and path | Authorization | Result |
+|---|---|---|
+| `GET /api/notifications?page=0&size=20` | Authenticated user | Paged `items`, `page`, `size`, `totalElements`, `totalPages`, `hasNext` |
+| `GET /api/notifications/unread-count` | Authenticated user | `{ "unreadCount": 2 }` |
+| `PATCH /api/notifications/{id}/read` | Recipient only | Read notification DTO |
+| `PATCH /api/notifications/read-all` | Authenticated user | 204 No Content |
+| `DELETE /api/notifications/{id}` | Recipient only | 204 No Content |
+| `DELETE /api/notifications` | Authenticated user | Clears own notifications; 204 |
+| `GET /api/job-alerts` | Candidate | Candidate's saved alert DTOs |
+| `POST /api/job-alerts` | Candidate | Creates an active alert; 201 |
+| `PUT /api/job-alerts/{id}` | Owning candidate | Replaces alert criteria |
+| `PATCH /api/job-alerts/{id}/status` | Owning candidate | `{ "active": true }` toggles processing |
+| `DELETE /api/job-alerts/{id}` | Owning candidate | 204 No Content |
+
+Example alert creation:
+
+```json
+{
+  "name": "Backend roles",
+  "keywords": "Java, backend",
+  "jobTitle": "Engineer",
+  "location": "Remote",
+  "jobType": "Full-time",
+  "experienceLevel": "Mid",
+  "skills": ["Java", "PostgreSQL"]
+}
+```
+
+Example notification item:
+
+```json
+{
+  "id": 18,
+  "title": "Application status updated",
+  "message": "Your application for Backend Engineer changed to UNDER_REVIEW.",
+  "type": "APPLICATION_STATUS",
+  "relatedEntityType": "APPLICATION",
+  "relatedEntityId": 91,
+  "read": false,
+  "createdAt": "2026-12-22T10:00:00",
+  "readAt": null
+}
+```
+
+### Database and verification
+
+- Hibernate's existing `ddl-auto=update` creates `notifications`, `job_alerts`, and `job_alert_skills`, adds `jobs.published_at`, and creates supporting indexes. No migration framework is present, so no migration file was added.
+- H2 integration tests verify an application status update persists history and its notification together, and repeated job-alert processing produces one notification. Unit tests cover recipient ownership, unread/read behavior, alert ownership, filter matching, and deduplication. Flutter tests cover actual status-notification read and application-history navigation plus job alert response mapping.
+- `mvn test`: **137 passed, 0 failures, 0 errors**. `flutter test`: **56 passed**. Scoped Dart analysis: **0 warnings/errors**, with 5 informational Material import deprecation notices from the installed Flutter SDK.
+- The tests use H2, not live PostgreSQL. A PostgreSQL smoke test remains pending. Notifications are in-app only; no Gmail SMTP or Firebase FCM support was added.
+- No unrelated module work, Phase 4 work, commit, push, merge, or publish was performed.
+
+## Phase 4 follow-up: Similar/trending jobs and moderation (Modules 27 and 50)
+
+### Module 27 — Similar & Trending Jobs
+
+- Added candidate-only `GET /api/jobs/recommendations`, `GET /api/jobs/{jobId}/similar`, and `GET /api/jobs/trending` APIs. Recommendation relevance is the percentage of exact, case-normalized required skills found in the candidate's selected/latest resume. Similarity combines 70% required-skill Jaccard overlap with 30% candidate fit. Both recommendation lists exclude saved and previously applied jobs.
+- Recommendation queries use published, approved, unexpired jobs. Trending counts applications created within a clamped 1–90 day period, excludes withdrawn applications, and excludes closed, unapproved, and expired jobs. All three APIs use page and size parameters; the default trending period is 30 days.
+- Flutter adds Recommended for You and Trending Jobs sections to the candidate job screen and Similar Jobs to candidate job details. Cards use the shared `JobCard`; sections show loading, empty, error, and retry states and call the actual API.
+- Ranking currently loads eligible jobs before applying in-memory relevance sorting and pagination. This is appropriate for the current data model but will need database-side scoring or a normalized skills relation if the job catalog grows substantially.
+
+### Module 50 — Moderation & User Management
+
+- Added admin-only paginated user and job search with optional text, role/account status, job status, and moderation-status filters. Admins can activate/suspend accounts, assign `CANDIDATE`/`ADMIN`, and approve/reject/deactivate/suspend jobs.
+- Account status and role changes increment `tokenVersion`. Suspended principals are disabled for password authentication and rejected by the JWT filter. Admin operations also verify the active administrator in the service, use row locks for target updates, block self-suspension and self-role changes, and lock active admin rows in a consistent order before changes.
+- Added durable administrator audit records with actor, action, target, previous/new values, details, and timestamp. Audit rows are written in the same transaction as the user/job change. `GET /api/admin/audit-logs` is available to admins.
+- Flutter adds admin-only user management and job moderation screens with search, filters, pagination, confirmation dialogs, success/error feedback, and self-account controls. Backend method authorization remains authoritative.
+
+### APIs
+
+| Method and path | Access | Request/result |
+|---|---|---|
+| `GET /api/jobs/recommendations?page=0&size=20&resumeId=31` | Candidate | Paged `{items:[{job,relevanceScore,reason}], page,size,totalElements,totalPages,hasNext}` |
+| `GET /api/jobs/{jobId}/similar?page=0&size=8&resumeId=31` | Candidate | Paged relevance-scored job envelopes |
+| `GET /api/jobs/trending?days=30&page=0&size=8` | Candidate | Paged `{items:[{job,applicationCount,periodDays}], ...}` |
+| `GET /api/admin/users?search=alex&role=CANDIDATE&status=ACTIVE&page=0&size=20` | Active admin | Paged user `{id,name,email,role,status,createdAt}` records |
+| `PATCH /api/admin/users/{id}/status` | Active admin | `{ "status": "SUSPENDED" }` or `{ "status": "ACTIVE" }`; returns user record |
+| `PATCH /api/admin/users/{id}/role` | Active admin | `{ "role": "ADMIN" }` or `{ "role": "CANDIDATE" }`; returns user record |
+| `GET /api/admin/jobs?search=engineer&status=PUBLISHED&moderationStatus=APPROVED&page=0&size=20` | Active admin | Paged job records including moderation status and expiry |
+| `PATCH /api/admin/jobs/{id}/moderation` | Active admin | `{ "status": "REJECTED" }` (also `APPROVED`, `DEACTIVATED`, `SUSPENDED`); returns job record |
+| `GET /api/admin/audit-logs?page=0&size=20` | Active admin | Paged administrator audit records |
+
+Example recommendation item:
+
+```json
+{
+  "job": {
+    "id": 55,
+    "title": "Platform Engineer",
+    "companyName": "Career Portal",
+    "location": "Remote",
+    "requiredSkills": ["Java", "Spring"],
+    "moderationStatus": "APPROVED",
+    "status": "PUBLISHED"
+  },
+  "relevanceScore": 100,
+  "reason": "Matches 2 of 2 required skills"
+}
+```
+
+### Database and verification
+
+- Hibernate's configured schema update adds `users.account_status` (default `ACTIVE`), `jobs.moderation_status` (default `APPROVED`) and `jobs.expires_at`, plus `admin_audit_logs` and lookup indexes. The project does not currently use a versioned migration framework; the live PostgreSQL schema has not been smoke-tested in this run.
+- Tests include skill ranking and exclusion, pagination, trending period/count behavior, persisted H2 trend query filtering, audit persistence, self/last-admin guards, suspended-user principal disablement, and HTTP candidate denial/admin access. Flutter repository tests verify discovery and moderation URLs, request bodies, and nested response mappings.
+- Final full suites: `mvn test` — **148 passed, 0 failures, 0 errors**; `flutter test` — **58 passed**. Full Dart analysis — **0 warnings and 0 errors**, with 55 info-level Flutter Material import deprecation notices. `git diff --check` passed with only existing LF-to-CRLF working-copy warnings.
+- H2 integration verified trending filtering and audit persistence. No live PostgreSQL smoke test was run, so the runtime PostgreSQL migration/update behavior remains unverified.
+- No Module 47 or unrelated phase work was started. No commit, push, merge, or publish was performed.

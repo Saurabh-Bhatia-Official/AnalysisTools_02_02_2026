@@ -10,11 +10,17 @@ import '../../../core/widgets/app_card.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_brand_panel.dart';
-import '../widgets/forgot_password_dialog.dart';
 
 /// Module 1: Responsive Login and Sign-Up screen with split-screen desktop layout.
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    super.key,
+    this.successMessage,
+    this.completeProfileAfterLogin = false,
+  });
+
+  final String? successMessage;
+  final bool completeProfileAfterLogin;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -32,6 +38,36 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _obscureConfirm = true;
   bool _isSubmitting = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _queueSuccessMessage(widget.successMessage);
+  }
+
+  @override
+  void didUpdateWidget(covariant AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.successMessage != oldWidget.successMessage &&
+        widget.successMessage != null) {
+      _isSignUp = false;
+      _errorMessage = null;
+      _nameController.clear();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+      _queueSuccessMessage(widget.successMessage);
+    }
+  }
+
+  void _queueSuccessMessage(String? message) {
+    if (message == null || message.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -71,7 +107,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       return;
     }
 
-    context.go(creatingAccount ? AppRoutes.createProfile : AppRoutes.jobs);
+    if (creatingAccount) {
+      context.push(AppRoutes.verifyEmail, extra: _emailController.text.trim());
+    } else {
+      context.go(
+        widget.completeProfileAfterLogin
+            ? AppRoutes.createProfile
+            : AppRoutes.jobs,
+      );
+    }
   }
 
   Future<void> _enterOfflinePreview() async {
@@ -376,13 +420,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           child: TextButton(
                             onPressed: _isSubmitting
                                 ? null
-                                : () {
-                                    showDialog<void>(
-                                      context: context,
-                                      builder: (_) =>
-                                          const ForgotPasswordDialog(),
-                                    );
-                                  },
+                                : () => context.push(
+                                    AppRoutes.forgotPassword,
+                                    extra: _emailController.text.trim(),
+                                  ),
                             child: const Text('Forgot password?'),
                           ),
                         )

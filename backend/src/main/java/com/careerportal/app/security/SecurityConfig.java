@@ -76,6 +76,7 @@ public class SecurityConfig {
                     .withUsername(user.getEmail())
                     .password(user.getPassword())
                     .roles(user.getRole().name())
+                    .disabled(!user.isActive())
                     .build();
         };
     }
@@ -153,6 +154,12 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/register",
                                 "/api/auth/login",
+                                "/api/auth/verify-email",
+                                "/api/auth/resend-verification-otp",
+                                "/api/auth/forgot-password",
+                                "/api/auth/verify-reset-otp",
+                                "/api/auth/resend-reset-otp",
+                                "/api/auth/reset-password",
                                 "/api/health"
                         ).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**")

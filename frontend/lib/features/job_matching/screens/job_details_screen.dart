@@ -7,8 +7,10 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
+import '../../authentication/providers/auth_provider.dart';
 import '../../../models/job_listing.dart';
 import '../providers/jobs_provider.dart';
+import '../widgets/job_card.dart';
 
 class JobDetailsScreen extends ConsumerStatefulWidget {
   const JobDetailsScreen({super.key, required this.job});
@@ -61,6 +63,35 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));
     }
+  }
+
+  Future<void> _applyRelated(JobListing job) async {
+    final error = await ref.read(matchingJobsProvider.notifier).apply(job.id);
+    if (!mounted) return;
+    final parentId = widget.job?.id;
+    if (parentId != null) ref.invalidate(similarJobsProvider(parentId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Application submitted for ${job.title}.'),
+      ),
+    );
+  }
+
+  Future<void> _toggleRelatedSave(JobListing job) async {
+    final error = await ref
+        .read(matchingJobsProvider.notifier)
+        .toggleSave(job.id, currentlySaved: job.isSaved);
+    if (!mounted) return;
+    final parentId = widget.job?.id;
+    if (parentId != null) ref.invalidate(similarJobsProvider(parentId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              (job.isSaved ? 'Job removed from saved jobs.' : 'Job saved.'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -364,6 +395,57 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
               ],
             ),
           ),
+          if (ref.watch(authProvider).value?.user?.role == 'CANDIDATE') ...[
+            const SizedBox(height: 24),
+            Text(
+              'Similar Jobs',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 10),
+            ref
+                .watch(similarJobsProvider(job.id))
+                .when(
+                  loading: () => const AppCard(
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, _) => AppCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('Could not load similar jobs: $error'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(similarJobsProvider(job.id)),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  data: (items) => items.isEmpty
+                      ? const AppCard(
+                          child: Text(
+                            'No similar jobs are available right now.',
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            for (final similar in items.take(4)) ...[
+                              JobCard(
+                                job: similar,
+                                onViewDetails: () => context.push(
+                                  AppRoutes.jobDetails,
+                                  extra: similar,
+                                ),
+                                onApply: () => _applyRelated(similar),
+                                onToggleSave: () => _toggleRelatedSave(similar),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                          ],
+                        ),
+                ),
+          ],
         ],
       ),
     );

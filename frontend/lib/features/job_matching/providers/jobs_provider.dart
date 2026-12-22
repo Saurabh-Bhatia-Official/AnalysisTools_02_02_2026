@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_exception.dart';
+import '../../../models/application_history_entry.dart';
+import '../../../models/job_application.dart';
 import '../../../models/job_listing.dart';
 import '../../../repositories/repositories_provider.dart';
 import '../../authentication/providers/auth_provider.dart';
@@ -110,6 +112,8 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
       }
       ref.invalidate(savedJobsProvider);
       ref.invalidate(jobDetailsProvider(jobId));
+      ref.invalidate(recommendedJobsProvider);
+      ref.invalidate(trendingJobsProvider);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -134,11 +138,38 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
         state = AsyncValue.data(list);
       }
       ref.invalidate(appliedJobsProvider);
+      ref.invalidate(recommendedJobsProvider);
+      ref.invalidate(trendingJobsProvider);
       return null;
     } on ApiException catch (e) {
       return e.message;
     } catch (e) {
       return e.toString();
+    }
+  }
+
+  Future<String?> withdrawApplication(String applicationId) async {
+    try {
+      final application = await ref
+          .read(jobRepositoryProvider)
+          .withdrawApplication(applicationId);
+      final list = List<JobListing>.from(state.value ?? const []);
+      final index = list.indexWhere((job) => job.id == application.job.id);
+      if (index >= 0) {
+        list[index] = application.job.copyWith(
+          isApplied: true,
+          applicationStatus: application.status,
+        );
+        state = AsyncValue.data(list);
+      }
+      ref.invalidate(appliedJobsProvider);
+      ref.invalidate(myApplicationsProvider);
+      ref.invalidate(applicationHistoryProvider(applicationId));
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    } catch (error) {
+      return error.toString();
     }
   }
 }
@@ -171,3 +202,30 @@ final appliedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
   }
   return ref.read(jobRepositoryProvider).fetchAppliedJobs();
 });
+
+final myApplicationsProvider = FutureProvider<List<JobApplication>>((
+  ref,
+) async {
+  final session = ref.watch(authProvider).value;
+  if (session == null || !session.isAuthenticated) {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchMyApplications();
+});
+
+final applicationHistoryProvider =
+    FutureProvider.family<List<ApplicationHistoryEntry>, String>((ref, id) {
+      return ref.read(jobRepositoryProvider).fetchApplicationHistory(id);
+    });
+
+final recommendedJobsProvider = FutureProvider<List<JobListing>>(
+  (ref) => ref.read(jobRepositoryProvider).fetchRecommendations(),
+);
+
+final trendingJobsProvider = FutureProvider<List<JobListing>>(
+  (ref) => ref.read(jobRepositoryProvider).fetchTrendingJobs(),
+);
+
+final similarJobsProvider = FutureProvider.family<List<JobListing>, String>(
+  (ref, id) => ref.read(jobRepositoryProvider).fetchSimilarJobs(id),
+);

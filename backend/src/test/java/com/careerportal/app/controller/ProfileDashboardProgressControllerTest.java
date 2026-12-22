@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -76,7 +77,7 @@ class ProfileDashboardProgressControllerTest {
         candidate.setRole(Role.CANDIDATE);
         when(jwtService.extractUsername("valid-token")).thenReturn(EMAIL);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(candidate));
-        when(jwtService.isTokenValid(eq("valid-token"), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq("valid-token"), any(UserDetails.class), anyInt()))
                 .thenReturn(true);
     }
 

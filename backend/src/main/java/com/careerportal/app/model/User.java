@@ -24,8 +24,21 @@ public class User {
     @Column(nullable = false)
     private Role role;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_status", nullable = false,
+            columnDefinition = "varchar(20) default 'ACTIVE'")
+    private AccountStatus accountStatus = AccountStatus.ACTIVE;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    // Existing accounts remain usable after the schema update. New registrations
+    // explicitly set this to false and must verify their email before login.
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean emailVerified = true;
+
+    @Column(name = "token_version", nullable = false, columnDefinition = "integer default 0")
+    private int tokenVersion;
 
     public User() {
     }
@@ -75,7 +88,35 @@ public class User {
         this.role = role;
     }
 
+    public AccountStatus getAccountStatus() {
+        return accountStatus == null ? AccountStatus.ACTIVE : accountStatus;
+    }
+
+    public void setAccountStatus(AccountStatus accountStatus) {
+        this.accountStatus = accountStatus;
+    }
+
+    public boolean isActive() {
+        return getAccountStatus() == AccountStatus.ACTIVE;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(int tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 }

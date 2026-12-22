@@ -242,11 +242,56 @@ class ApiClient {
       );
     }
 
+    if (statusCode == 400) {
+      return ApiException(
+        message: serverMessage ?? 'The request could not be validated.',
+        statusCode: statusCode,
+        isBadRequest: true,
+      );
+    }
+
     if (statusCode == 403) {
       return ApiException(
         message: serverMessage ?? 'You do not have permission to do this.',
         statusCode: statusCode,
         isForbidden: true,
+      );
+    }
+
+    if (statusCode == 404) {
+      return ApiException(
+        message:
+            serverMessage ?? 'The requested account or code was not found.',
+        statusCode: statusCode,
+        isNotFound: true,
+      );
+    }
+
+    if (statusCode == 409) {
+      return ApiException(
+        message:
+            serverMessage ??
+            'This request conflicts with the current account state.',
+        statusCode: statusCode,
+        isConflict: true,
+      );
+    }
+
+    if (statusCode == 429) {
+      return ApiException(
+        message:
+            serverMessage ??
+            'Too many requests. Wait a moment, then try again.',
+        statusCode: statusCode,
+        isRateLimited: true,
+      );
+    }
+
+    if (statusCode != null && statusCode >= 500 && statusCode != 502) {
+      return ApiException(
+        message: serverMessage ?? 'The server could not complete the request.',
+        statusCode: statusCode,
+        isServerError: true,
       );
     }
 

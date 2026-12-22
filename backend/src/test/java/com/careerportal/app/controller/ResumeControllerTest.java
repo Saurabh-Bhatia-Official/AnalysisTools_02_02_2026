@@ -31,6 +31,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -74,7 +75,7 @@ class ResumeControllerTest {
         when(jwtService.extractUsername("valid-token")).thenReturn(EMAIL);
         when(userRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.of(candidateUser()));
-        when(jwtService.isTokenValid(eq("valid-token"), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq("valid-token"), any(UserDetails.class), anyInt()))
                 .thenReturn(true);
     }
 

@@ -5,6 +5,7 @@ import com.careerportal.app.dto.JobResponse;
 import com.careerportal.app.model.Application;
 import com.careerportal.app.model.Job;
 import com.careerportal.app.model.JobStatus;
+import com.careerportal.app.model.JobModerationStatus;
 import com.careerportal.app.model.Role;
 import com.careerportal.app.model.SavedJob;
 import com.careerportal.app.model.User;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.time.LocalDateTime;
 
 @Service
 public class JobService {
@@ -51,6 +53,7 @@ public class JobService {
     public JobResponse createJob(JobRequest request, String email) {
         User admin = getAdmin(email);
         validateSalary(request);
+        validateExpiry(request);
 
         Job job = new Job();
         copyRequest(request, job);
@@ -68,6 +71,11 @@ public class JobService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Closed job cannot be published again.");
         }
+        if (job.getModerationStatus() != JobModerationStatus.APPROVED
+                || (job.getExpiresAt() != null && !job.getExpiresAt().isAfter(LocalDateTime.now()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only approved, unexpired jobs can be published.");
+        }
 
         job.setStatus(JobStatus.PUBLISHED);
         return jobMatchService.toAdminJob(jobRepository.save(job));
@@ -76,7 +84,7 @@ public class JobService {
     public List<JobResponse> getPublishedJobs(String email, Long resumeId)
             throws IOException {
         User candidate = getCandidate(email);
-        List<Job> jobs = jobRepository.findByStatus(JobStatus.PUBLISHED);
+        List<Job> jobs = jobRepository.findEligiblePublishedJobs(LocalDateTime.now());
         return mapCandidateJobs(jobs, candidate, resumeId);
     }
 
@@ -88,6 +96,7 @@ public class JobService {
                 .findByCandidateIdOrderBySavedAtDesc(candidate.getId())
                 .stream()
                 .map(SavedJob::getJob)
+                .filter(job -> job.isAvailableAt(LocalDateTime.now()))
                 .toList();
         return mapCandidateJobs(jobs, candidate, resumeId);
     }
@@ -98,9 +107,7 @@ public class JobService {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Job not found."));
-        boolean alreadySaved = savedJobRepository
-                .existsByCandidateIdAndJobId(candidate.getId(), jobId);
-        if (!alreadySaved && job.getStatus() != JobStatus.PUBLISHED) {
+        if (!job.isAvailableAt(LocalDateTime.now())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Only published jobs can be saved.");
         }
@@ -136,7 +143,7 @@ public class JobService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Access denied.");
         }
-        if (job.getStatus() != JobStatus.PUBLISHED) {
+        if (!job.isAvailableAt(LocalDateTime.now())) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Job is not available.");
         }
@@ -168,6 +175,7 @@ public class JobService {
         }
 
         validateSalary(request);
+        validateExpiry(request);
         copyRequest(request, job);
         return jobMatchService.toAdminJob(jobRepository.save(job));
     }
@@ -305,6 +313,14 @@ public class JobService {
         }
     }
 
+    private void validateExpiry(JobRequest request) {
+        if (request.getExpiresAt() != null
+                && !request.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Job expiration must be in the future.");
+        }
+    }
+
     private void copyRequest(JobRequest request, Job job) {
         job.setTitle(request.getTitle());
         job.setDescription(request.getDescription());
@@ -315,5 +331,6 @@ public class JobService {
         job.setSalaryMin(request.getSalaryMin());
         job.setSalaryMax(request.getSalaryMax());
         job.setRequiredSkills(String.join(", ", request.getRequiredSkills()));
+        job.setExpiresAt(request.getExpiresAt());
     }
 }

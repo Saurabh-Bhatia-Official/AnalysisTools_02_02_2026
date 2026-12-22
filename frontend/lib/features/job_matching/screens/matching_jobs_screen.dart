@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../authentication/providers/auth_provider.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_card.dart';
@@ -98,8 +99,9 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeader(
-            title: 'Recommended Jobs',
-            subtitle: 'Explore opportunities matched to your profile, skills, and preferred location.',
+            title: 'Find Your Next Role',
+            subtitle:
+                'Explore recommended, trending, and searchable opportunities.',
             trailing: Wrap(
               spacing: 10,
               children: [
@@ -217,6 +219,18 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
           ),
           const SizedBox(height: 20),
 
+          if (ref.watch(authProvider).value?.user?.role == 'CANDIDATE') ...[
+            _discoverySection('Recommended for You', recommendedJobsProvider),
+            const SizedBox(height: 18),
+            _discoverySection('Trending Jobs', trendingJobsProvider),
+            const SizedBox(height: 20),
+          ],
+          const SectionHeader(
+            title: 'Search Jobs',
+            subtitle: 'Filter published jobs by title, location, and skills.',
+          ),
+          const SizedBox(height: 12),
+
           jobsAsync.when(
             loading: () => const LoadingStateView(
               message: 'Searching matching jobs from API...',
@@ -285,6 +299,55 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _discoverySection(
+    String title,
+    FutureProvider<List<JobListing>> provider,
+  ) {
+    final result = ref.watch(provider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title: title),
+        const SizedBox(height: 10),
+        result.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => AppCard(
+            child: Row(
+              children: [
+                Expanded(child: Text('Could not load $title: $error')),
+                TextButton(
+                  onPressed: () => ref.invalidate(provider),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+          data: (items) => items.isEmpty
+              ? const AppCard(
+                  child: Text('No jobs are available in this section yet.'),
+                )
+              : Column(
+                  children: [
+                    for (final job in items.take(3)) ...[
+                      JobCard(
+                        job: job,
+                        onViewDetails: () =>
+                            context.push(AppRoutes.jobDetails, extra: job),
+                        onApply: () => _handleApply(job),
+                        onToggleSave: () => _handleSave(job),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

@@ -32,6 +32,7 @@ void main() {
         ProviderScope(
           overrides: [
             jobDetailsProvider('job-1').overrideWith((ref) async => _job),
+            similarJobsProvider('job-1').overrideWith((ref) async => const []),
           ],
           child: const MaterialApp(
             home: Scaffold(body: JobDetailsScreen(job: _job)),
@@ -55,6 +56,7 @@ void main() {
         overrides: [
           matchingJobsProvider.overrideWith(_StubMatchingJobsNotifier.new),
           jobDetailsProvider('job-1').overrideWith((ref) async => _job),
+          similarJobsProvider('job-1').overrideWith((ref) async => const []),
         ],
         child: const MaterialApp(
           home: Scaffold(body: JobDetailsScreen(job: _job)),

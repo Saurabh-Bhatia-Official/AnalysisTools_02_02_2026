@@ -2,6 +2,7 @@
 package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.AdminApplicationResponse;
+import com.careerportal.app.dto.ApplicationHistoryResponse;
 import com.careerportal.app.dto.ApplicationResponse;
 import com.careerportal.app.dto.ApplyRequest;
 import com.careerportal.app.model.Application;
@@ -74,6 +75,26 @@ public class ApplicationController {
                                         applicationId, authentication.getName());
                 return ResponseEntity.ok(
                                         jobMatchService.toCandidateApplication(application));
+        }
+
+        @GetMapping("/{applicationId}/history")
+        @PreAuthorize("hasAnyRole('CANDIDATE', 'ADMIN')")
+        public ResponseEntity<List<ApplicationHistoryResponse>> getApplicationHistory(
+                        @PathVariable Long applicationId,
+                        Authentication authentication) {
+                return ResponseEntity.ok(applicationService.getApplicationHistory(
+                                applicationId, authentication.getName()));
+        }
+
+        @PatchMapping("/{applicationId}/withdraw")
+        @PreAuthorize("hasRole('CANDIDATE')")
+        public ResponseEntity<ApplicationResponse> withdrawApplication(
+                        @PathVariable Long applicationId,
+                        Authentication authentication) throws IOException {
+                Application application = applicationService.withdrawApplication(
+                                applicationId, authentication.getName());
+                return ResponseEntity.ok(
+                                jobMatchService.toCandidateApplication(application));
         }
 
         @GetMapping("/admin/received")

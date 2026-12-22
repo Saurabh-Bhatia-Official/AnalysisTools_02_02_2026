@@ -38,6 +38,14 @@ class JwtServiceTest {
     }
 
     @Test
+    void tokenVersionAllowsCurrentTokensAndRejectsTokensIssuedBeforePasswordReset() {
+        String token = jwtService.generateToken(candidate, 3);
+
+        assertTrue(jwtService.isTokenValid(token, candidate, 3));
+        assertFalse(jwtService.isTokenValid(token, candidate, 4));
+    }
+
+    @Test
     void rejectsExpiredTokenAndDifferentAuthenticatedPrincipal() {
         Instant now = Instant.now();
         String expiredToken = Jwts.builder()

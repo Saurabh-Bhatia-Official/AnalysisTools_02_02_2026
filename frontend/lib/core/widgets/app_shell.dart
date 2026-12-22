@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/authentication/providers/auth_provider.dart';
 import '../../features/job_matching/providers/jobs_provider.dart';
+import '../../features/notifications/providers/notifications_provider.dart';
 import '../../features/profile/providers/profile_provider.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
@@ -19,6 +20,7 @@ class _NavItem {
     required this.route,
     required this.section,
     this.adminOnly = false,
+    this.candidateOnly = false,
   });
 
   final String label;
@@ -27,6 +29,7 @@ class _NavItem {
   final String route;
   final String section;
   final bool adminOnly;
+  final bool candidateOnly;
 }
 
 const List<_NavItem> _sidebarItems = [
@@ -36,6 +39,21 @@ const List<_NavItem> _sidebarItems = [
     activeIcon: Icons.dashboard_rounded,
     route: AppRoutes.dashboard,
     section: 'OVERVIEW',
+  ),
+  _NavItem(
+    label: 'Notifications',
+    icon: Icons.notifications_none_rounded,
+    activeIcon: Icons.notifications_rounded,
+    route: AppRoutes.notifications,
+    section: 'OVERVIEW',
+  ),
+  _NavItem(
+    label: 'Job Alerts',
+    icon: Icons.notifications_active_outlined,
+    activeIcon: Icons.notifications_active_rounded,
+    route: AppRoutes.jobAlerts,
+    section: 'CAREER',
+    candidateOnly: true,
   ),
   _NavItem(
     label: 'My Resumes',
@@ -85,6 +103,22 @@ const List<_NavItem> _sidebarItems = [
     activeIcon: Icons.edit_note_rounded,
     route: AppRoutes.adminJobs,
     section: 'CAREER',
+    adminOnly: true,
+  ),
+  _NavItem(
+    label: 'Moderate Jobs',
+    icon: Icons.gavel_outlined,
+    activeIcon: Icons.gavel_rounded,
+    route: AppRoutes.jobModeration,
+    section: 'ADMINISTRATION',
+    adminOnly: true,
+  ),
+  _NavItem(
+    label: 'Manage Users',
+    icon: Icons.manage_accounts_outlined,
+    activeIcon: Icons.manage_accounts_rounded,
+    route: AppRoutes.adminUsers,
+    section: 'ADMINISTRATION',
     adminOnly: true,
   ),
   _NavItem(
@@ -168,7 +202,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   int _mobileTabIndex(String path) {
-    if (path == AppRoutes.dashboard) return 0;
+    if (path == AppRoutes.dashboard || path == AppRoutes.notifications) {
+      return 0;
+    }
     if (path == AppRoutes.uploadResume ||
         path == AppRoutes.analysis ||
         path == AppRoutes.analysisResults ||
@@ -179,7 +215,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (path == AppRoutes.jobs ||
         path == AppRoutes.jobDetails ||
         path == AppRoutes.adminJobs ||
+        path == AppRoutes.jobAlerts ||
         path == AppRoutes.appliedJobs ||
+        path.startsWith('/applications/') ||
         path == AppRoutes.savedJobs) {
       return 2;
     }
@@ -204,6 +242,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isTablet = screenType == DeviceScreenType.tablet;
     final settings = ref.watch(appSettingsProvider);
     final auth = ref.watch(authProvider).value;
+    final unreadCount = auth?.isAuthenticated == true
+        ? ref.watch(unreadNotificationCountProvider).value ?? 0
+        : 0;
     final profile = ref.watch(profileProvider).value ?? auth?.user;
 
     // On tablet default to collapsed unless toggled; on desktop use user toggle.
@@ -240,6 +281,42 @@ class _AppShellState extends ConsumerState<AppShell> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () => context.go(AppRoutes.notifications),
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(
+                    Icons.notifications_outlined,
+                    color: AppColors.primaryGreen,
+                  ),
+                  if (unreadCount > 0)
+                    Positioned(
+                      right: -7,
+                      top: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          unreadCount > 99 ? '99+' : '$unreadCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             IconButton(
               tooltip: 'Upload Resume',
               onPressed: () => context.go(AppRoutes.uploadResume),
@@ -471,7 +548,11 @@ class _SidebarContent extends StatelessWidget {
   Widget build(BuildContext context) {
     String? lastSection;
     final visibleItems = _sidebarItems
-        .where((item) => !item.adminOnly || userRole == 'ADMIN')
+        .where(
+          (item) =>
+              (!item.adminOnly || userRole == 'ADMIN') &&
+              (!item.candidateOnly || userRole == 'CANDIDATE'),
+        )
         .toList();
 
     return Column(

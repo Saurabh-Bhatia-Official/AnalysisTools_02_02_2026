@@ -2,6 +2,7 @@ package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.AdminApplicationResponse;
 import com.careerportal.app.dto.ApplicationResponse;
+import com.careerportal.app.dto.ApplicationHistoryResponse;
 import com.careerportal.app.dto.JobRequest;
 import com.careerportal.app.dto.JobResponse;
 import com.careerportal.app.model.Application;
@@ -30,6 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
@@ -37,6 +39,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -192,6 +195,54 @@ class JobApplicationControllerTest {
     }
 
     @Test
+    void candidateCanLoadApplicationHistory() throws Exception {
+        when(applicationService.getApplicationHistory(91L, CANDIDATE_EMAIL))
+                .thenReturn(List.of(new ApplicationHistoryResponse(
+                        1L,
+                        91L,
+                        "APPLIED",
+                        "UNDER_REVIEW",
+                        3L,
+                        "Alex Admin",
+                        "ADMIN",
+                        java.time.LocalDateTime.parse("2026-12-22T10:00:00"),
+                        31L,
+                        java.time.LocalDateTime.parse("2026-12-20T09:00:00"))));
+
+        mockMvc.perform(get("/api/applications/91/history")
+                        .header("Authorization", "Bearer candidate-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].previousStatus").value("APPLIED"))
+                .andExpect(jsonPath("$[0].newStatus").value("UNDER_REVIEW"))
+                .andExpect(jsonPath("$[0].changedByName").value("Alex Admin"))
+                .andExpect(jsonPath("$[0].resumeVersionId").value(31));
+    }
+
+    @Test
+    void candidateCanWithdrawApplicationThroughTheProtectedRoute() throws Exception {
+        Application application = new Application();
+        ApplicationResponse response = new ApplicationResponse(
+                91L, "WITHDRAWN", null, 31L, jobResponse());
+        when(applicationService.withdrawApplication(91L, CANDIDATE_EMAIL))
+                .thenReturn(application);
+        when(jobMatchService.toCandidateApplication(application)).thenReturn(response);
+
+        mockMvc.perform(patch("/api/applications/91/withdraw")
+                        .header("Authorization", "Bearer candidate-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WITHDRAWN"));
+    }
+
+    @Test
+    void adminCannotUseCandidateWithdrawalRoute() throws Exception {
+        authenticate("admin-token", adminUser());
+
+        mockMvc.perform(patch("/api/applications/91/withdraw")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void candidateCannotCreateAnAdminJob() throws Exception {
         mockMvc.perform(post("/api/jobs")
                         .header("Authorization", "Bearer candidate-token")
@@ -243,7 +294,7 @@ class JobApplicationControllerTest {
         when(jwtService.extractUsername(token)).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid(eq(token), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq(token), any(UserDetails.class), anyInt()))
                 .thenReturn(true);
     }
 

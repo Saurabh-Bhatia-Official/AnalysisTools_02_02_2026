@@ -6,7 +6,10 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "jobs")
+@Table(name = "jobs", indexes = {
+        @Index(name = "idx_jobs_status_published_at", columnList = "status, published_at"),
+        @Index(name = "idx_jobs_moderation_expiry", columnList = "moderation_status, expires_at")
+})
 public class Job {
 
     @Id
@@ -30,10 +33,18 @@ public class Job {
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime publishedAt;
+
+    private LocalDateTime expiresAt;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private JobStatus status = JobStatus.DRAFT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_status", nullable = false,
+            columnDefinition = "varchar(24) default 'APPROVED'")
+    private JobModerationStatus moderationStatus = JobModerationStatus.APPROVED;
 
     // Temporary compatibility with existing API
     private boolean published = false;
@@ -51,6 +62,9 @@ public class Job {
     public void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = createdAt;
+        if (status == JobStatus.PUBLISHED && publishedAt == null) {
+            publishedAt = createdAt;
+        }
     }
 
     @PreUpdate
@@ -146,13 +160,42 @@ public class Job {
         return updatedAt;
     }
 
+    public LocalDateTime getPublishedAt() {
+        return publishedAt;
+    }
+
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(LocalDateTime expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
     public JobStatus getStatus() {
         return status;
     }
 
     public void setStatus(JobStatus status) {
+        if (this.status != JobStatus.PUBLISHED && status == JobStatus.PUBLISHED) {
+            publishedAt = LocalDateTime.now();
+        }
         this.status = status;
         this.published = status == JobStatus.PUBLISHED;
+    }
+
+    public JobModerationStatus getModerationStatus() {
+        return moderationStatus == null ? JobModerationStatus.APPROVED : moderationStatus;
+    }
+
+    public void setModerationStatus(JobModerationStatus moderationStatus) {
+        this.moderationStatus = moderationStatus;
+    }
+
+    public boolean isAvailableAt(LocalDateTime now) {
+        return status == JobStatus.PUBLISHED
+                && getModerationStatus() == JobModerationStatus.APPROVED
+                && (expiresAt == null || expiresAt.isAfter(now));
     }
 
     public boolean isPublished() {
@@ -160,6 +203,9 @@ public class Job {
     }
 
     public void setPublished(boolean published) {
+        if (!isPublished() && published) {
+            publishedAt = LocalDateTime.now();
+        }
         this.published = published;
         this.status = published ? JobStatus.PUBLISHED : JobStatus.DRAFT;
     }

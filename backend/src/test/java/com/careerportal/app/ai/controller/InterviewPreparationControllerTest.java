@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -66,7 +67,7 @@ class InterviewPreparationControllerTest {
 
         when(jwtService.extractUsername(TOKEN)).thenReturn(EMAIL);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid(eq(TOKEN), any(UserDetails.class)))
+        when(jwtService.isTokenValid(eq(TOKEN), any(UserDetails.class), anyInt()))
                 .thenReturn(true);
     }
 

@@ -32,4 +32,14 @@ class JobApplication {
       job: JobListing.fromJson(job),
     );
   }
+
+  JobApplication copyWith({String? status}) {
+    return JobApplication(
+      id: id,
+      status: status ?? this.status,
+      job: job,
+      resumeId: resumeId,
+      appliedAt: appliedAt,
+    );
+  }
 }
