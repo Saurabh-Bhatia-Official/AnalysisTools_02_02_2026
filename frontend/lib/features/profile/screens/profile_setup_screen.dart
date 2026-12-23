@@ -26,9 +26,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _experienceTitleController = TextEditingController();
   final _experienceCompanyController = TextEditingController();
   final _experiencePeriodController = TextEditingController();
+  final _experienceDescriptionController = TextEditingController();
   final _educationDegreeController = TextEditingController();
   final _educationInstitutionController = TextEditingController();
   final _educationPeriodController = TextEditingController();
+  final _educationGradeController = TextEditingController();
+  final _salaryController = TextEditingController();
+  final _noticePeriodController = TextEditingController();
   bool _remoteOnly = false;
   bool _isSaving = false;
 
@@ -50,9 +54,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     _experienceTitleController.dispose();
     _experienceCompanyController.dispose();
     _experiencePeriodController.dispose();
+    _experienceDescriptionController.dispose();
     _educationDegreeController.dispose();
     _educationInstitutionController.dispose();
     _educationPeriodController.dispose();
+    _educationGradeController.dispose();
+    _salaryController.dispose();
+    _noticePeriodController.dispose();
     super.dispose();
   }
 
@@ -91,6 +99,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           title: _experienceTitleController.text.trim(),
           company: _experienceCompanyController.text.trim(),
           period: _experiencePeriodController.text.trim(),
+          description: _experienceDescriptionController.text.trim(),
         ),
       );
     }
@@ -101,6 +110,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           degree: _educationDegreeController.text.trim(),
           institution: _educationInstitutionController.text.trim(),
           period: _educationPeriodController.text.trim(),
+          grade: _educationGradeController.text.trim().isEmpty
+              ? null
+              : _educationGradeController.text.trim(),
         ),
       );
     }
@@ -278,6 +290,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             ),
                             const SizedBox(height: 12),
                             _field(
+                              controller: _experienceDescriptionController,
+                              label: 'Responsibilities / achievements',
+                              hint: 'Optional summary of key work',
+                              maxLines: 3,
+                            ),
+                            const SizedBox(height: 12),
+                            _field(
                               controller: _educationDegreeController,
                               label: 'Education',
                               hint: 'Degree or qualification',
@@ -306,6 +325,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                                 _educationInstitutionController,
                                 _educationPeriodController,
                               ]),
+                            ),
+                            const SizedBox(height: 12),
+                            _field(
+                              controller: _educationGradeController,
+                              label: 'CGPA / percentage (optional)',
+                              hint: 'e.g. 8.4 CGPA',
                             ),
                             const SizedBox(height: 24),
                             Text(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -98,6 +100,49 @@ class StorageService {
     await _removeSessionValue(AppConstants.tokenKey);
     await _removeSessionValue(AppConstants.refreshTokenKey);
     await setGuestPreviewMode(false);
+  }
+
+  Future<void> cacheSavedJobs(List<Map<String, dynamic>> jobs) async {
+    final encoded = jsonEncode(jobs);
+    if (_prefs != null) {
+      await _prefs.setString(AppConstants.savedJobsCacheKey, encoded);
+    } else {
+      _memoryFallback[AppConstants.savedJobsCacheKey] = encoded;
+    }
+  }
+
+  List<Map<String, dynamic>> getCachedSavedJobs() {
+    final encoded = _prefs?.getString(AppConstants.savedJobsCacheKey) ??
+        _memoryFallback[AppConstants.savedJobsCacheKey] as String?;
+    if (encoded == null || encoded.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((item) => item.map(
+                (key, value) => MapEntry(key.toString(), value),
+              ))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> clearProfileCache() async {
+    if (_prefs != null) {
+      await _prefs.remove(AppConstants.profileCacheKey);
+      await _prefs.remove(AppConstants.savedJobsCacheKey);
+      await _prefs.remove(AppConstants.profileAvailabilityKey);
+      await _prefs.remove(AppConstants.hidePhoneKey);
+      await _prefs.remove(AppConstants.hideEmailKey);
+    } else {
+      _memoryFallback.remove(AppConstants.profileCacheKey);
+      _memoryFallback.remove(AppConstants.savedJobsCacheKey);
+      _memoryFallback.remove(AppConstants.profileAvailabilityKey);
+      _memoryFallback.remove(AppConstants.hidePhoneKey);
+      _memoryFallback.remove(AppConstants.hideEmailKey);
+    }
   }
 
   Future<String?> _readSessionValue(String key) async {

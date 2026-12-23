@@ -161,7 +161,20 @@ final savedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
   if (session == null || !session.isAuthenticated) {
     return const [];
   }
-  return ref.read(jobRepositoryProvider).fetchSavedJobs();
+  final storage = ref.read(storageServiceProvider);
+  try {
+    final jobs = await ref.read(jobRepositoryProvider).fetchSavedJobs();
+    await storage.cacheSavedJobs(
+      jobs.map((job) => job.copyWith(isSaved: true).toJson()).toList(),
+    );
+    return jobs;
+  } catch (_) {
+    final cached = storage.getCachedSavedJobs();
+    if (cached.isNotEmpty) {
+      return cached.map(JobListing.fromJson).toList();
+    }
+    rethrow;
+  }
 });
 
 final appliedJobsProvider = FutureProvider<List<JobListing>>((ref) async {

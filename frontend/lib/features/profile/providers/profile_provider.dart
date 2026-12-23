@@ -54,6 +54,9 @@ class AppSettingsState {
     required this.emailAlerts,
     required this.jobMatchAlerts,
     required this.weeklyDigest,
+    this.profileAvailable = true,
+    this.hidePhone = false,
+    this.hideEmail = false,
     this.isSidebarCollapsed = false,
   });
 
@@ -61,6 +64,9 @@ class AppSettingsState {
   final bool emailAlerts;
   final bool jobMatchAlerts;
   final bool weeklyDigest;
+  final bool profileAvailable;
+  final bool hidePhone;
+  final bool hideEmail;
   final bool isSidebarCollapsed;
 
   AppSettingsState copyWith({
@@ -68,6 +74,9 @@ class AppSettingsState {
     bool? emailAlerts,
     bool? jobMatchAlerts,
     bool? weeklyDigest,
+    bool? profileAvailable,
+    bool? hidePhone,
+    bool? hideEmail,
     bool? isSidebarCollapsed,
   }) {
     return AppSettingsState(
@@ -75,6 +84,9 @@ class AppSettingsState {
       emailAlerts: emailAlerts ?? this.emailAlerts,
       jobMatchAlerts: jobMatchAlerts ?? this.jobMatchAlerts,
       weeklyDigest: weeklyDigest ?? this.weeklyDigest,
+      profileAvailable: profileAvailable ?? this.profileAvailable,
+      hidePhone: hidePhone ?? this.hidePhone,
+      hideEmail: hideEmail ?? this.hideEmail,
       isSidebarCollapsed: isSidebarCollapsed ?? this.isSidebarCollapsed,
     );
   }
@@ -90,6 +102,17 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       jobMatchAlerts: storage.getBoolSetting(AppConstants.jobMatchAlertsKey),
       weeklyDigest: storage.getBoolSetting(
         AppConstants.weeklyDigestKey,
+        defaultValue: false,
+      ),
+      profileAvailable: storage.getBoolSetting(
+        AppConstants.profileAvailabilityKey,
+      ),
+      hidePhone: storage.getBoolSetting(
+        AppConstants.hidePhoneKey,
+        defaultValue: false,
+      ),
+      hideEmail: storage.getBoolSetting(
+        AppConstants.hideEmailKey,
         defaultValue: false,
       ),
     );
@@ -121,6 +144,36 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
         .read(storageServiceProvider)
         .setBoolSetting(AppConstants.weeklyDigestKey, value);
     state = state.copyWith(weeklyDigest: value);
+  }
+
+  Future<void> setProfileAvailable(bool value) async {
+    await ref
+        .read(storageServiceProvider)
+        .setBoolSetting(AppConstants.profileAvailabilityKey, value);
+    state = state.copyWith(profileAvailable: value);
+  }
+
+  Future<void> setHidePhone(bool value) async {
+    await ref
+        .read(storageServiceProvider)
+        .setBoolSetting(AppConstants.hidePhoneKey, value);
+    state = state.copyWith(hidePhone: value);
+  }
+
+  Future<void> setHideEmail(bool value) async {
+    await ref
+        .read(storageServiceProvider)
+        .setBoolSetting(AppConstants.hideEmailKey, value);
+    state = state.copyWith(hideEmail: value);
+  }
+
+  Future<void> clearLocalProfileData() async {
+    await ref.read(storageServiceProvider).clearProfileCache();
+    state = state.copyWith(
+      profileAvailable: true,
+      hidePhone: false,
+      hideEmail: false,
+    );
   }
 
   void toggleSidebar() {

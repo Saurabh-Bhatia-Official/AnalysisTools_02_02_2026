@@ -122,6 +122,36 @@ class JobListing {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'companyName': companyName,
+    if (companyLogoUrl != null) 'companyLogoUrl': companyLogoUrl,
+    'location': location,
+    'jobType': jobType,
+    'workMode': workMode,
+    if (salaryRange != null) 'salaryRange': salaryRange,
+    'description': description,
+    'requiredSkills': requiredSkills,
+    'matchedSkills': matchedSkills,
+    'missingSkills': missingSkills,
+    'matchPercentage': matchPercentage,
+    if (postedAt != null) 'postedAt': postedAt!.toIso8601String(),
+    'isSaved': isSaved,
+    'isApplied': isApplied,
+    if (applicationStatus != null) 'applicationStatus': applicationStatus,
+    if (status != null) 'status': status,
+    if (experienceLevel != null) 'experienceLevel': experienceLevel,
+    if (salaryMin != null) 'salaryMin': salaryMin,
+    if (salaryMax != null) 'salaryMax': salaryMax,
+    if (moderationStatus != null) 'moderationStatus': moderationStatus,
+    if (expiresAt != null) 'expiresAt': expiresAt!.toIso8601String(),
+    if (relevanceScore != null) 'relevanceScore': relevanceScore,
+    if (recommendationReason != null) 'reason': recommendationReason,
+    if (applicationCount != null) 'applicationCount': applicationCount,
+    if (trendingPeriodDays != null) 'periodDays': trendingPeriodDays,
+  };
+
   static List<String> _parseSkills(dynamic value) {
     if (value is List) {
       return value.map((skill) => skill.toString()).toList();

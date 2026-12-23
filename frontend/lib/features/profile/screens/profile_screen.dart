@@ -44,6 +44,7 @@ class ProfileScreen extends ConsumerWidget {
     final padding = Responsive.pagePadding(context);
     final profileAsync = ref.watch(profileProvider);
     final stats = ref.watch(dashboardStatsProvider).value;
+    final privacy = ref.watch(appSettingsProvider);
 
     return SingleChildScrollView(
       padding: padding,
@@ -149,6 +150,50 @@ class ProfileScreen extends ConsumerWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  AppCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Profile Completeness',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                            Text(
+                              '${(profile.completionPercentage * 100).round()}%',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.primaryGreen,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            minHeight: 8,
+                            value: profile.completionPercentage,
+                            backgroundColor: AppColors.border,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                        if (profile.incompleteProfileSections.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Complete: ${profile.incompleteProfileSections.join(', ')}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   // Header Profile Card
                   AppCard(
                     padding: const EdgeInsets.all(24),
@@ -204,12 +249,14 @@ class ProfileScreen extends ConsumerWidget {
                                 spacing: 16,
                                 runSpacing: 6,
                                 children: [
+                                if (!privacy.hideEmail)
                                   _ProfileMeta(
                                     icon: Icons.email_outlined,
                                     text: profile.email,
                                   ),
-                                  if (profile.phone != null &&
-                                      profile.phone!.isNotEmpty)
+                                if (!privacy.hidePhone &&
+                                    profile.phone != null &&
+                                    profile.phone!.isNotEmpty)
                                     _ProfileMeta(
                                       icon: Icons.phone_outlined,
                                       text: profile.phone!,
@@ -220,6 +267,14 @@ class ProfileScreen extends ConsumerWidget {
                                       icon: Icons.location_on_outlined,
                                       text: profile.location!,
                                     ),
+                                _ProfileMeta(
+                                  icon: privacy.profileAvailable
+                                      ? Icons.work_outline_rounded
+                                      : Icons.pause_circle_outline_rounded,
+                                  text: privacy.profileAvailable
+                                      ? 'Available for opportunities'
+                                      : 'Not currently available',
+                                ),
                                 ],
                               ),
                             ],

@@ -228,4 +228,38 @@ class UserProfile {
       createdAt: createdAt ?? this.createdAt,
     );
   }
+
+  double get completionPercentage {
+    final sections = [
+      fullName.trim().isNotEmpty &&
+          (phone?.trim().isNotEmpty ?? false) &&
+          (location?.trim().isNotEmpty ?? false),
+      education.isNotEmpty,
+      experiences.isNotEmpty,
+      skills.isNotEmpty,
+      jobPreferences.targetRoles.isNotEmpty,
+      headline?.trim().isNotEmpty ?? false,
+    ];
+    final completed = sections.where((section) => section).length;
+    return completed / sections.length;
+  }
+
+  List<String> get incompleteProfileSections {
+    final incomplete = <String>[];
+    if (fullName.trim().isEmpty ||
+        (phone?.trim().isEmpty ?? true) ||
+        (location?.trim().isEmpty ?? true)) {
+      incomplete.add('Personal details');
+    }
+    if (education.isEmpty) incomplete.add('Education');
+    if (experiences.isEmpty) incomplete.add('Work experience');
+    if (skills.isEmpty) incomplete.add('Skills');
+    if (jobPreferences.targetRoles.isEmpty) {
+      incomplete.add('Career preferences');
+    }
+    if (headline?.trim().isEmpty ?? true) {
+      incomplete.add('Professional headline');
+    }
+    return incomplete;
+  }
 }

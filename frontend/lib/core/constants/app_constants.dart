@@ -61,6 +61,11 @@ abstract final class AppConstants {
   static const String emailAlertsKey = 'pref_email_alerts';
   static const String jobMatchAlertsKey = 'pref_job_match_alerts';
   static const String weeklyDigestKey = 'pref_weekly_digest';
+  static const String profileAvailabilityKey = 'profile_available';
+  static const String hidePhoneKey = 'profile_hide_phone';
+  static const String hideEmailKey = 'profile_hide_email';
+  static const String savedJobsCacheKey = 'saved_jobs_cache';
+  static const String profileCacheKey = 'profile_cache';
 
   // Layout dimensions
   static const double sidebarExpandedWidth = 264;

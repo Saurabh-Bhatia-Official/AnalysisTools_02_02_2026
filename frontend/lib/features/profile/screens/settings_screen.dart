@@ -218,6 +218,68 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             AppCard(
               padding: const EdgeInsets.all(22),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Local Profile Data',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Clear cached saved jobs and local profile privacy preferences.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Reset local profile data?'),
+                          content: const Text(
+                            'This clears cached saved jobs and restores default local privacy settings. Your server account remains unchanged.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              child: const Text('Reset Local Data'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
+                      await ref
+                          .read(appSettingsProvider.notifier)
+                          .clearLocalProfileData();
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Local profile cache reset.'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: const Text('Reset Local Data'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            AppCard(
+              padding: const EdgeInsets.all(22),
               child: Material(
                 color: Colors.transparent,
                 child: Column(
@@ -268,6 +330,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            AppCard(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Profile Privacy',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Control local profile visibility preferences. These settings are stored on this device.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primaryGreen,
+                    title: const Text('Available for opportunities'),
+                    subtitle: const Text(
+                      'Show availability status on your profile.',
+                    ),
+                    value: settings.profileAvailable,
+                    onChanged: (value) => ref
+                        .read(appSettingsProvider.notifier)
+                        .setProfileAvailable(value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primaryGreen,
+                    title: const Text('Hide phone number'),
+                    subtitle: const Text(
+                      'Do not show your phone number in profile details.',
+                    ),
+                    value: settings.hidePhone,
+                    onChanged: (value) =>
+                        ref.read(appSettingsProvider.notifier).setHidePhone(value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primaryGreen,
+                    title: const Text('Hide email address'),
+                    subtitle: const Text(
+                      'Do not show your email address in profile details.',
+                    ),
+                    value: settings.hideEmail,
+                    onChanged: (value) =>
+                        ref.read(appSettingsProvider.notifier).setHideEmail(value),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 18),
