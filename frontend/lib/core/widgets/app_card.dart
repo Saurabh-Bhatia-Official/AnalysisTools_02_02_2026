@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
 
@@ -38,10 +39,20 @@ class AppCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(padding: padding, child: child),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        child: Padding(padding: padding, child: child),
+      ),
     );
 
-    if (onTap == null) return container;
+    if (onTap == null) {
+      return Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        child: container,
+      );
+    }
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(AppConstants.cardRadius),

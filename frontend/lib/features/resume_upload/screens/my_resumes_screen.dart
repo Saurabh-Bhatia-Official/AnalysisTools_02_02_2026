@@ -8,7 +8,12 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/section_header.dart';
+<<<<<<< Updated upstream
 import '../../resume_analysis/providers/analysis_provider.dart';
+=======
+import '../../../models/resume_document.dart';
+import '../../../repositories/repositories_provider.dart';
+>>>>>>> Stashed changes
 import '../providers/resume_provider.dart';
 
 /// Displays all resumes stored on the user's account with analyze, replace, and delete actions.
@@ -131,7 +136,20 @@ class MyResumesScreen extends ConsumerWidget {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+<<<<<<< Updated upstream
                               FilledButton.icon(
+=======
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _showResumeDetails(context, doc),
+                                icon: const Icon(
+                                  Icons.preview_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Preview details'),
+                              ),
+                              OutlinedButton.icon(
+>>>>>>> Stashed changes
                                 onPressed: () async {
                                   await ref
                                       .read(analysisProvider.notifier)
@@ -204,6 +222,42 @@ class MyResumesScreen extends ConsumerWidget {
                 ],
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showResumeDetails(BuildContext context, ResumeDocument document) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resume record'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                document.fileName,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Text('Type: ${document.fileType.toUpperCase()}'),
+              Text('Size: ${Formatters.fileSize(document.fileSizeBytes)}'),
+              Text('Uploaded: ${Formatters.dateTime(document.uploadedAt)}'),
+              const SizedBox(height: 12),
+              const Text(
+                'The API does not return document text for an in-app preview. Download the file to inspect its contents.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
           ),
         ],
       ),

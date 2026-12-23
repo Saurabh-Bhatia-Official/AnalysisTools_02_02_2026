@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/utils/formatters.dart';
@@ -13,6 +14,8 @@ import '../../../models/user_profile.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/edit_profile_dialog.dart';
+import '../widgets/profile_completeness_card.dart';
+import '../widgets/skill_manager_dialog.dart';
 
 /// Module 7: Authenticated user profile management and career statistics view.
 class ProfileScreen extends ConsumerWidget {
@@ -32,9 +35,27 @@ class ProfileScreen extends ConsumerWidget {
     final err = await ref.read(profileProvider.notifier).updateProfile(updated);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(err ?? 'Profile updated successfully.'),
-        ),
+        SnackBar(content: Text(err ?? 'Profile updated successfully.')),
+      );
+    }
+  }
+
+  Future<void> _manageSkills(
+    BuildContext context,
+    WidgetRef ref,
+    UserProfile profile,
+  ) async {
+    final skills = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => SkillManagerDialog(skills: profile.skills),
+    );
+    if (skills == null || !context.mounted) return;
+    final error = await ref
+        .read(profileProvider.notifier)
+        .updateProfile(profile.copyWith(skills: skills));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error ?? 'Skills updated successfully.')),
       );
     }
   }
@@ -52,8 +73,7 @@ class ProfileScreen extends ConsumerWidget {
         children: [
           SectionHeader(
             title: 'Profile Management',
-            subtitle:
-                'Authenticated candidate profile, job preferences, skills, experience, and education.',
+            subtitle: 'Authenticated candidate profile, job preferences, skills, experience, and education.',
             trailing: Wrap(
               spacing: 10,
               children: [
@@ -73,6 +93,14 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
+
+          if (profileAsync.value != null) ...[
+            ProfileCompletenessCard(
+              profile: profileAsync.value!,
+              onEdit: () => _editProfile(context, ref, profileAsync.value!),
+            ),
+            const SizedBox(height: 18),
+          ],
 
           // Dashboard Statistics Strip
           LayoutBuilder(
@@ -137,8 +165,7 @@ class ProfileScreen extends ConsumerWidget {
                 return EmptyStateView(
                   icon: Icons.person_outline_rounded,
                   title: 'Sign In to Load Your Profile',
-                  message:
-                      'Profile details, job preferences, skills, experience, and education come exclusively from your authenticated Career Portal account.',
+                  message: 'Profile details, job preferences, skills, experience, and education come exclusively from your authenticated Career Portal account.',
                   actionLabel: 'Sign In / Create Account',
                   onAction: () => context.go(AppRoutes.auth),
                   secondaryActionLabel: 'Open Settings',
@@ -183,9 +210,9 @@ class ProfileScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 profile.fullName,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.headlineMedium,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium,
                               ),
                               if (profile.headline != null &&
                                   profile.headline!.isNotEmpty) ...[
@@ -278,9 +305,26 @@ class ProfileScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Skills',
-                              style: Theme.of(context).textTheme.titleLarge,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Skills',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      _manageSkills(context, ref, profile),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 17,
+                                  ),
+                                  label: const Text('Manage'),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 12),
                             if (profile.skills.isEmpty)
@@ -297,6 +341,11 @@ class ProfileScreen extends ConsumerWidget {
                                     Chip(label: Text(s)),
                                 ],
                               ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Skill endorsements are not available from the current profile API.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ],
                         ),
                       );
@@ -350,15 +399,15 @@ class ProfileScreen extends ConsumerWidget {
                                     children: [
                                       Text(
                                         e.title,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleSmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
                                       ),
                                       Text(
                                         '${e.company} • ${e.period}',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
                                       ),
                                       if (e.description.isNotEmpty) ...[
                                         const SizedBox(height: 4),
@@ -395,15 +444,15 @@ class ProfileScreen extends ConsumerWidget {
                                     children: [
                                       Text(
                                         ed.degree,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleSmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
                                       ),
                                       Text(
                                         '${ed.institution} • ${ed.period}',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
                                       ),
                                     ],
                                   ),

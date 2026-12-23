@@ -9,6 +9,7 @@ import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../models/job_listing.dart';
 import '../providers/jobs_provider.dart';
+import '../widgets/direct_apply_dialog.dart';
 import '../widgets/job_card.dart';
 
 /// Module 5: Job search and matching dashboard with title, location, and skill filters.
@@ -64,7 +65,14 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
   }
 
   Future<void> _handleApply(JobListing job) async {
-    final err = await ref.read(matchingJobsProvider.notifier).apply(job.id);
+    final selection = await showDialog<DirectApplySelection>(
+      context: context,
+      builder: (_) => DirectApplyDialog(job: job),
+    );
+    if (selection == null || !mounted) return;
+    final err = await ref
+        .read(matchingJobsProvider.notifier)
+        .apply(job.id, resumeId: selection.resumeId);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

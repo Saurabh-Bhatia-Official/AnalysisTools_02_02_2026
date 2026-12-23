@@ -3,6 +3,7 @@ abstract final class AppRoutes {
   static const String auth = '/auth';
   static const String createProfile = '/create-profile';
   static const String dashboard = '/dashboard';
+  static const String adminAnalytics = '/admin-analytics';
   static const String uploadResume = '/upload-resume';
   static const String analysis = '/analysis';
   static const String analysisResults = '/analysis-results';

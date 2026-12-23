@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/job_matching/providers/jobs_provider.dart';
 import 'package:frontend/features/job_matching/screens/job_details_screen.dart';
+import 'package:frontend/features/resume_upload/providers/resume_provider.dart';
 import 'package:frontend/models/job_listing.dart';
+import 'package:frontend/models/resume_document.dart';
 
 class _StubMatchingJobsNotifier extends MatchingJobsNotifier {
   @override
@@ -11,6 +13,11 @@ class _StubMatchingJobsNotifier extends MatchingJobsNotifier {
 
   @override
   Future<String?> apply(String jobId, {String? resumeId}) async => null;
+}
+
+class _EmptyResumesNotifier extends ResumesNotifier {
+  @override
+  Future<List<ResumeDocument>> build() async => const [];
 }
 
 const _job = JobListing(
@@ -51,6 +58,12 @@ void main() {
       ProviderScope(
         overrides: [
           matchingJobsProvider.overrideWith(_StubMatchingJobsNotifier.new),
+<<<<<<< Updated upstream
+=======
+          resumesProvider.overrideWith(_EmptyResumesNotifier.new),
+          jobDetailsProvider('job-1').overrideWith((ref) async => _job),
+          similarJobsProvider('job-1').overrideWith((ref) async => const []),
+>>>>>>> Stashed changes
         ],
         child: const MaterialApp(
           home: Scaffold(body: JobDetailsScreen(job: _job)),
@@ -61,6 +74,10 @@ void main() {
     await tester.ensureVisible(find.text('Apply Directly'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply Directly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm application submission'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit application'));
     await tester.pumpAndSettle();
 
     expect(find.text('Applied'), findsOneWidget);

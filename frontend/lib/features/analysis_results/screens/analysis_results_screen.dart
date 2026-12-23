@@ -83,7 +83,7 @@ class AnalysisResultsScreen extends ConsumerWidget {
                           if (targetJob != null)
                             _ApplyForAnalyzedJobButton(
                               job: targetJob,
-                              resumeId: analysis.resumeId,
+                              analysis: analysis,
                             ),
                           OutlinedButton.icon(
                             onPressed: () {
@@ -149,10 +149,10 @@ class AnalysisResultsScreen extends ConsumerWidget {
 }
 
 class _ApplyForAnalyzedJobButton extends ConsumerStatefulWidget {
-  const _ApplyForAnalyzedJobButton({required this.job, required this.resumeId});
+  const _ApplyForAnalyzedJobButton({required this.job, required this.analysis});
 
   final JobListing job;
-  final String resumeId;
+  final ResumeAnalysis analysis;
 
   @override
   ConsumerState<_ApplyForAnalyzedJobButton> createState() =>
@@ -164,10 +164,50 @@ class _ApplyForAnalyzedJobButtonState
   bool _isApplying = false;
 
   Future<void> _apply() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Apply with analyzed resume?'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${widget.job.title} · ${widget.job.companyName}'),
+              const SizedBox(height: 8),
+              Text('Resume: ${widget.analysis.resumeFileName}'),
+              Text('ATS score: ${widget.analysis.overallAtsScore.round()}%'),
+              if (widget.analysis.missingKeywords.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Text('Gaps identified by the analysis:'),
+                const SizedBox(height: 4),
+                Text(widget.analysis.missingKeywords.take(5).join(', ')),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'This submits the application with the resume record used for this analysis. The score is informational and does not guarantee an outcome.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Submit application'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _isApplying = true);
     final error = await ref
         .read(matchingJobsProvider.notifier)
-        .apply(widget.job.id, resumeId: widget.resumeId);
+        .apply(widget.job.id, resumeId: widget.analysis.resumeId);
     if (!mounted) return;
     setState(() => _isApplying = false);
     if (error != null) {
@@ -203,7 +243,7 @@ class _ApplyForAnalyzedJobButtonState
             ? 'Applied'
             : _isApplying
             ? 'Applying...'
-            : 'Apply Now',
+            : 'Apply with analyzed resume',
       ),
     );
   }

@@ -11,9 +11,17 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/metric_stat_card.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../models/job_listing.dart';
 import '../../authentication/providers/auth_provider.dart';
+import '../../admin/screens/admin_analytics_screen.dart';
+import '../../job_matching/providers/jobs_provider.dart';
 import '../../resume_analysis/providers/analysis_provider.dart';
 import '../../resume_upload/providers/resume_provider.dart';
+<<<<<<< Updated upstream
+=======
+import '../../profile/providers/profile_provider.dart';
+import '../../profile/widgets/profile_completeness_card.dart';
+>>>>>>> Stashed changes
 import '../providers/dashboard_provider.dart';
 
 /// Main dashboard for job discovery, resume analysis, and application tracking.
@@ -24,6 +32,9 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final padding = Responsive.pagePadding(context);
     final auth = ref.watch(authProvider).value;
+    if (auth?.user?.role == 'ADMIN') {
+      return const AdminAnalyticsScreen();
+    }
     final statsAsync = ref.watch(dashboardStatsProvider);
     final resumesAsync = ref.watch(resumesProvider);
     final analysisAsync = ref.watch(analysisProvider);
@@ -245,6 +256,29 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 28),
 
+            profileAsync.when(
+              loading: () => const LoadingStateView(
+                message: 'Loading your profile progress...',
+              ),
+              error: (error, _) => ErrorStateView(
+                message: error.toString(),
+                onRetry: () => ref.read(profileProvider.notifier).refresh(),
+              ),
+              data: (profile) => profile == null
+                  ? EmptyStateView(
+                      icon: Icons.person_outline,
+                      title: 'Profile progress unavailable',
+                      message: 'Sign in and load your candidate profile to calculate completion from saved profile data.',
+                      actionLabel: 'Open profile',
+                      onAction: () => context.go(AppRoutes.profile),
+                    )
+                  : ProfileCompletenessCard(
+                      profile: profile,
+                      onEdit: () => context.go(AppRoutes.profile),
+                    ),
+            ),
+            const SizedBox(height: 20),
+
             // Quick Actions Grid
             const SectionHeader(
               title: 'Career Portal Modules',
@@ -334,6 +368,14 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 28),
 
+            const SectionHeader(
+              title: 'Recommended jobs',
+              subtitle: 'Suggestions returned by the Career Portal API.',
+            ),
+            const SizedBox(height: 14),
+            const _DashboardRecommendedJobs(),
+            const SizedBox(height: 28),
+
             // Two-Column Latest Analysis + Recent Resumes
             LayoutBuilder(
               builder: (context, constraints) {
@@ -358,6 +400,7 @@ class DashboardScreen extends ConsumerWidget {
                         onAction: () => context.go(AppRoutes.uploadResume),
                       );
                     }
+
                     return AppCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1069,4 +1112,100 @@ class _ScoreMiniBar extends StatelessWidget {
       ],
     );
   }
+}
+
+class _DashboardRecommendedJobs extends ConsumerWidget {
+  const _DashboardRecommendedJobs();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recommendations = ref.watch(recommendedJobsProvider);
+    return recommendations.when(
+      loading: () =>
+          const LoadingStateView(message: 'Loading recommended jobs...'),
+      error: (error, _) => ErrorStateView(
+        message: error.toString(),
+        onRetry: () => ref.invalidate(recommendedJobsProvider),
+      ),
+      data: (jobs) {
+        if (jobs.isEmpty) {
+          return const EmptyStateView(
+            icon: Icons.work_outline,
+            title: 'No recommendations yet',
+            message: 'The recommendations API returned no jobs for your current profile.',
+          );
+        }
+        return Column(
+          children: [
+            for (final job in jobs.take(3)) ...[
+              _RecommendedJobSummary(job: job),
+              const SizedBox(height: 10),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => context.go(AppRoutes.jobs),
+                icon: const Icon(Icons.arrow_forward, size: 17),
+                label: const Text('Browse all recommendations'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _RecommendedJobSummary extends StatelessWidget {
+  const _RecommendedJobSummary({required this.job});
+
+  final JobListing job;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    onTap: () => context.push(AppRoutes.jobDetails, extra: job),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    child: Row(
+      children: [
+        const CircleAvatar(
+          backgroundColor: AppColors.lightGreen,
+          child: Icon(Icons.work_outline, color: AppColors.primaryGreen),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                job.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Text(
+                '${job.companyName} · ${job.location}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${job.matchPercentage.round()}%',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColors.primaryGreen,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Text('match'),
+          ],
+        ),
+      ],
+    ),
+  );
 }

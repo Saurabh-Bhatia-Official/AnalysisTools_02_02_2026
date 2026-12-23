@@ -9,6 +9,11 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../models/job_listing.dart';
 import '../providers/jobs_provider.dart';
+<<<<<<< Updated upstream
+=======
+import '../widgets/direct_apply_dialog.dart';
+import '../widgets/job_card.dart';
+>>>>>>> Stashed changes
 
 class JobDetailsScreen extends ConsumerStatefulWidget {
   const JobDetailsScreen({super.key, required this.job});
@@ -33,8 +38,15 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
   }
 
   Future<void> _apply(JobListing job) async {
+    final selection = await showDialog<DirectApplySelection>(
+      context: context,
+      builder: (_) => DirectApplyDialog(job: job),
+    );
+    if (selection == null || !mounted) return;
     setState(() => _isApplying = true);
-    final error = await ref.read(matchingJobsProvider.notifier).apply(job.id);
+    final error = await ref
+        .read(matchingJobsProvider.notifier)
+        .apply(job.id, resumeId: selection.resumeId);
     if (!mounted) return;
     setState(() {
       _isApplying = false;
@@ -63,6 +75,45 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
     }
   }
 
+<<<<<<< Updated upstream
+=======
+  Future<void> _applyRelated(JobListing job) async {
+    final selection = await showDialog<DirectApplySelection>(
+      context: context,
+      builder: (_) => DirectApplyDialog(job: job),
+    );
+    if (selection == null || !mounted) return;
+    final error = await ref
+        .read(matchingJobsProvider.notifier)
+        .apply(job.id, resumeId: selection.resumeId);
+    if (!mounted) return;
+    final parentId = widget.job?.id;
+    if (parentId != null) ref.invalidate(similarJobsProvider(parentId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Application submitted for ${job.title}.'),
+      ),
+    );
+  }
+
+  Future<void> _toggleRelatedSave(JobListing job) async {
+    final error = await ref
+        .read(matchingJobsProvider.notifier)
+        .toggleSave(job.id, currentlySaved: job.isSaved);
+    if (!mounted) return;
+    final parentId = widget.job?.id;
+    if (parentId != null) ref.invalidate(similarJobsProvider(parentId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              (job.isSaved ? 'Job removed from saved jobs.' : 'Job saved.'),
+        ),
+      ),
+    );
+  }
+
+>>>>>>> Stashed changes
   @override
   Widget build(BuildContext context) {
     final padding = Responsive.pagePadding(context);
@@ -129,6 +180,12 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
+                        if (job.status != null)
+                          _MetaChip(label: 'Listing: ${job.status}'),
+                        if (job.applicationStatus != null)
+                          _MetaChip(
+                            label: 'Application: ${job.applicationStatus}',
+                          ),
                         _MetaChip(label: job.jobType),
                         _MetaChip(label: job.workMode),
                         if (job.salaryRange?.isNotEmpty ?? false)
@@ -153,6 +210,130 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                   ],
                 );
               },
+            ),
+          ),
+          const SizedBox(height: 18),
+          AppCard(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 560;
+                final companyMark = CircleAvatar(
+                  radius: 25,
+                  backgroundColor: AppColors.lightGreen,
+                  backgroundImage:
+                      job.companyLogoUrl == null || job.companyLogoUrl!.isEmpty
+                      ? null
+                      : NetworkImage(job.companyLogoUrl!),
+                  child:
+                      job.companyLogoUrl == null || job.companyLogoUrl!.isEmpty
+                      ? const Icon(
+                          Icons.business_outlined,
+                          color: AppColors.primaryGreen,
+                        )
+                      : null,
+                );
+                final details = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.companyName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${job.location} · ${job.jobType} · ${job.workMode}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Company and recruiter details are limited to the information supplied with this job listing.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                );
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    companyMark,
+                    const SizedBox(width: 14),
+                    Expanded(child: details),
+                    if (!compact && job.expiresAt != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Chip(
+                          label: Text(
+                            'Closes ${job.expiresAt!.toLocal().toString().split(' ').first}',
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Match breakdown',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    Text(
+                      '${job.matchPercentage.round()}%',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: AppColors.primaryGreen,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: (job.matchPercentage.clamp(0, 100)) / 100,
+                    minHeight: 9,
+                    backgroundColor: AppColors.lightGreen,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (job.matchedSkills.isEmpty && job.missingSkills.isEmpty)
+                  Text(
+                    'The API did not return a skill-by-skill breakdown for this job.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final skill in job.matchedSkills)
+                        Chip(
+                          avatar: const Icon(
+                            Icons.check_circle_outline,
+                            size: 16,
+                            color: AppColors.primaryGreen,
+                          ),
+                          label: Text(skill),
+                        ),
+                      for (final skill in job.missingSkills)
+                        Chip(
+                          avatar: const Icon(
+                            Icons.add_circle_outline,
+                            size: 16,
+                            color: AppColors.warning,
+                          ),
+                          label: Text(skill),
+                        ),
+                    ],
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 18),

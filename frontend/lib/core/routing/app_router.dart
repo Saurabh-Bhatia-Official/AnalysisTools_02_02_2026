@@ -3,6 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/analysis_results/screens/analysis_results_screen.dart';
+<<<<<<< Updated upstream
+=======
+import '../../features/admin/screens/admin_users_screen.dart';
+import '../../features/admin/screens/admin_analytics_screen.dart';
+import '../../features/admin/screens/job_moderation_screen.dart';
+>>>>>>> Stashed changes
 import '../../features/authentication/providers/auth_provider.dart';
 import '../../features/authentication/screens/auth_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
@@ -74,7 +80,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final canAccess = session?.canAccessPortal ?? false;
       final onAuth = state.matchedLocation == AppRoutes.auth;
 
+<<<<<<< Updated upstream
       if (!canAccess && !onAuth) {
+=======
+      if ({
+            AppRoutes.adminJobs,
+            AppRoutes.adminUsers,
+            AppRoutes.jobModeration,
+            AppRoutes.adminAnalytics,
+          }.contains(state.matchedLocation) &&
+          session?.user?.role != 'ADMIN') {
+        return AppRoutes.jobs;
+      }
+      if (state.matchedLocation == AppRoutes.jobAlerts &&
+          session?.user?.role != 'CANDIDATE') {
+        return AppRoutes.jobs;
+      }
+      if (!canAccess && !onAuth && !isPublicAuthFlow) {
+>>>>>>> Stashed changes
         return AppRoutes.auth;
       }
       if (canAccess && onAuth) {
@@ -152,6 +175,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+<<<<<<< Updated upstream
+=======
+            path: AppRoutes.adminJobs,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const AdminJobsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminAnalytics,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const AdminAnalyticsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminUsers,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const AdminUsersScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.jobModeration,
+            pageBuilder: (context, state) => _buildTransitionPage(
+              state: state,
+              child: const JobModerationScreen(),
+            ),
+          ),
+          GoRoute(
+>>>>>>> Stashed changes
             path: AppRoutes.jobDetails,
             pageBuilder: (context, state) {
               final extra = state.extra;

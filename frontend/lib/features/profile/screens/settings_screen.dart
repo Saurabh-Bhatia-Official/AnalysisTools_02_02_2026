@@ -82,6 +82,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _savePreference(Future<void> Function() save) async {
+    try {
+      await save();
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save setting: $error')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final padding = Responsive.pagePadding(context);
@@ -200,6 +212,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             AppCard(
               padding: const EdgeInsets.all(22),
+<<<<<<< Updated upstream
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -245,6 +258,156 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onChanged: (val) => ref
                         .read(appSettingsProvider.notifier)
                         .setWeeklyDigest(val),
+                  ),
+                ],
+=======
+              child: Material(
+                color: Colors.transparent,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Notification preferences',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'These preferences are saved on this device. Email and push delivery preferences are not supported by the current API.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Resume analysis email preference'),
+                      subtitle: const Text(
+                        'Local preference only; an email will not be sent.',
+                      ),
+                      value: settings.emailAlerts,
+                      onChanged: (val) => _savePreference(
+                        () => ref
+                            .read(appSettingsProvider.notifier)
+                            .setEmailAlerts(val),
+                      ),
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Job Match Notifications'),
+                      subtitle: const Text(
+                        'Local preference only; job alerts appear in the in-app notification center.',
+                      ),
+                      value: settings.jobMatchAlerts,
+                      onChanged: (val) => _savePreference(
+                        () => ref
+                            .read(appSettingsProvider.notifier)
+                            .setJobMatchAlerts(val),
+                      ),
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Weekly digest preference'),
+                      subtitle: const Text(
+                        'Saved locally; scheduled digest delivery is unavailable.',
+                      ),
+                      value: settings.weeklyDigest,
+                      onChanged: (val) => _savePreference(
+                        () => ref
+                            .read(appSettingsProvider.notifier)
+                            .setWeeklyDigest(val),
+                      ),
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Push notification preference'),
+                      subtitle: const Text(
+                        'Saved locally; push delivery and device registration are unavailable.',
+                      ),
+                      value: settings.pushAlerts,
+                      onChanged: (val) => _savePreference(
+                        () => ref
+                            .read(appSettingsProvider.notifier)
+                            .setPushAlerts(val),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.go(AppRoutes.notifications),
+                        icon: const Icon(Icons.notifications_outlined),
+                        label: const Text('View in-app notification history'),
+                      ),
+                    ),
+                  ],
+                ),
+>>>>>>> Stashed changes
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            AppCard(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Profile privacy',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'These controls are stored on this device. The profile API does not currently publish privacy or visibility settings.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primaryGreen,
+                    title: const Text('Profile discoverable'),
+                    subtitle: const Text(
+                      'Local preference; it does not change server visibility.',
+                    ),
+                    value: settings.profileDiscoverable,
+                    onChanged: (value) => _savePreference(
+                      () => ref
+                          .read(appSettingsProvider.notifier)
+                          .setProfileDiscoverable(value),
+                    ),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primaryGreen,
+                    title: const Text('Show contact details'),
+                    subtitle: const Text(
+                      'Local preference; no public contact endpoint is available.',
+                    ),
+                    value: settings.showContactDetails,
+                    onChanged: (value) => _savePreference(
+                      () => ref
+                          .read(appSettingsProvider.notifier)
+                          .setShowContactDetails(value),
+                    ),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primaryGreen,
+                    title: const Text('Open to work'),
+                    subtitle: const Text(
+                      'Local preference; it is not sent to recruiters.',
+                    ),
+                    value: settings.openToWork,
+                    onChanged: (value) => _savePreference(
+                      () => ref
+                          .read(appSettingsProvider.notifier)
+                          .setOpenToWork(value),
+                    ),
                   ),
                 ],
               ),

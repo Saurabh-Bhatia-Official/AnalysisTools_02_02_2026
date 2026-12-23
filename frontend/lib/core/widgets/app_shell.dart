@@ -71,6 +71,41 @@ const List<_NavItem> _sidebarItems = [
     section: 'CAREER',
   ),
   _NavItem(
+<<<<<<< Updated upstream
+=======
+    label: 'Manage Jobs',
+    icon: Icons.edit_note_outlined,
+    activeIcon: Icons.edit_note_rounded,
+    route: AppRoutes.adminJobs,
+    section: 'CAREER',
+    adminOnly: true,
+  ),
+  _NavItem(
+    label: 'Moderate Jobs',
+    icon: Icons.gavel_outlined,
+    activeIcon: Icons.gavel_rounded,
+    route: AppRoutes.jobModeration,
+    section: 'ADMINISTRATION',
+    adminOnly: true,
+  ),
+  _NavItem(
+    label: 'Manage Users',
+    icon: Icons.manage_accounts_outlined,
+    activeIcon: Icons.manage_accounts_rounded,
+    route: AppRoutes.adminUsers,
+    section: 'ADMINISTRATION',
+    adminOnly: true,
+  ),
+  _NavItem(
+    label: 'Admin Analytics',
+    icon: Icons.insights_outlined,
+    activeIcon: Icons.insights_rounded,
+    route: AppRoutes.adminAnalytics,
+    section: 'ADMINISTRATION',
+    adminOnly: true,
+  ),
+  _NavItem(
+>>>>>>> Stashed changes
     label: 'Applied Jobs',
     icon: Icons.fact_check_outlined,
     activeIcon: Icons.fact_check_rounded,
@@ -160,6 +195,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
     if (path == AppRoutes.jobs ||
         path == AppRoutes.jobDetails ||
+<<<<<<< Updated upstream
+=======
+        path == AppRoutes.adminJobs ||
+        path == AppRoutes.adminAnalytics ||
+        path == AppRoutes.jobAlerts ||
+>>>>>>> Stashed changes
         path == AppRoutes.appliedJobs ||
         path == AppRoutes.savedJobs) {
       return 2;
