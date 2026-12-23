@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/section_header.dart';
-<<<<<<< Updated upstream
-import '../../resume_analysis/providers/analysis_provider.dart';
-=======
 import '../../../models/resume_document.dart';
 import '../../../repositories/repositories_provider.dart';
->>>>>>> Stashed changes
+import '../../resume_analysis/providers/analysis_provider.dart';
 import '../providers/resume_provider.dart';
 
 /// Displays all resumes stored on the user's account with analyze, replace, and delete actions.
@@ -32,8 +33,7 @@ class MyResumesScreen extends ConsumerWidget {
         children: [
           SectionHeader(
             title: 'My Resumes',
-            subtitle:
-                'Manage your uploaded resume documents, run AI scans, or replace files.',
+            subtitle: 'Manage your uploaded resume documents, run AI scans, or replace files.',
             trailing: FilledButton.icon(
               onPressed: () {
                 ref
@@ -59,8 +59,7 @@ class MyResumesScreen extends ConsumerWidget {
                 return EmptyStateView(
                   icon: Icons.description_outlined,
                   title: 'No Resumes Found',
-                  message:
-                      'Upload a PDF, DOC, or DOCX resume to store it in your Career Portal profile and run AI ATS analysis.',
+                  message: 'Upload a PDF, DOC, or DOCX resume to store it in your Career Portal profile and run AI ATS analysis.',
                   actionLabel: 'Upload Resume',
                   onAction: () => context.go(AppRoutes.uploadResume),
                 );
@@ -95,9 +94,9 @@ class MyResumesScreen extends ConsumerWidget {
                                   children: [
                                     Text(
                                       doc.fileName,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
@@ -109,15 +108,15 @@ class MyResumesScreen extends ConsumerWidget {
                                       children: [
                                         Text(
                                           '${doc.fileType.toUpperCase()} • ${Formatters.fileSize(doc.fileSizeBytes)}',
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodySmall,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
                                         ),
                                         Text(
                                           'Uploaded ${Formatters.shortDate(doc.uploadedAt)}',
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodySmall,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
                                         ),
                                         if (doc.latestAtsScore != null)
                                           StatusBadge(
@@ -136,9 +135,6 @@ class MyResumesScreen extends ConsumerWidget {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-<<<<<<< Updated upstream
-                              FilledButton.icon(
-=======
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     _showResumeDetails(context, doc),
@@ -149,7 +145,95 @@ class MyResumesScreen extends ConsumerWidget {
                                 label: const Text('Preview details'),
                               ),
                               OutlinedButton.icon(
->>>>>>> Stashed changes
+                                onPressed: () async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  try {
+                                    final bytes = await ref
+                                        .read(resumeRepositoryProvider)
+                                        .downloadResume(doc.id);
+                                    if (!context.mounted) return;
+                                    await FilePicker.saveFile(
+                                      fileName: doc.fileName,
+                                      type: FileType.custom,
+                                      allowedExtensions: [doc.fileType],
+                                      bytes: bytes,
+                                    );
+                                  } on ApiException catch (error) {
+                                    if (context.mounted) {
+                                      messenger.showSnackBar(
+                                        SnackBar(content: Text(error.message)),
+                                      );
+                                    }
+                                  } on PlatformException catch (error) {
+                                    if (context.mounted) {
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            error.message ?? 'Unable to save the downloaded resume.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+
+                                    void _showResumeDetails(
+                                      BuildContext context,
+                                      ResumeDocument document,
+                                    ) {
+                                      showDialog<void>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          title: const Text('Resume record'),
+                                          content: SizedBox(
+                                            width: 420,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  document.fileName,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleMedium,
+                                                ),
+                                                const SizedBox(height: 12),
+                                                Text(
+                                                  'Type: ${document.fileType.toUpperCase()}',
+                                                ),
+                                                Text(
+                                                  'Size: ${Formatters.fileSize(document.fileSizeBytes)}',
+                                                ),
+                                                Text(
+                                                  'Uploaded: ${Formatters.dateTime(document.uploadedAt)}',
+                                                ),
+                                                const SizedBox(height: 12),
+                                                const Text(
+                                                  'The API does not return document text for an in-app preview. Download the file to inspect its contents.',
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context),
+                                              child: const Text('Close'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.download_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Download'),
+                              ),
+                              FilledButton.icon(
                                 onPressed: () async {
                                   await ref
                                       .read(analysisProvider.notifier)

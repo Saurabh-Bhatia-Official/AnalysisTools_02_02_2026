@@ -35,14 +35,9 @@ abstract final class ApiEndpoints {
   static const String resumeDraft = '/resume-builder/draft';
 
   // Profile & Dashboard
-<<<<<<< Updated upstream
-  static const String profile = '/profile';
-  static const String dashboardStats = '/dashboard/stats';
-=======
   static const String profile = '/candidates/profile';
   static const String dashboardStats = '/dashboard/candidate';
   static const String adminDashboardStats = '/dashboard/admin';
->>>>>>> Stashed changes
 
   // Progress Tracking
   static const String progressOverview = '/progress';

@@ -4,6 +4,10 @@ abstract final class AppRoutes {
   static const String createProfile = '/create-profile';
   static const String dashboard = '/dashboard';
   static const String adminAnalytics = '/admin-analytics';
+  static const String adminJobs = '/admin-jobs';
+  static const String adminUsers = '/admin-users';
+  static const String jobModeration = '/job-moderation';
+  static const String jobAlerts = '/job-alerts';
   static const String uploadResume = '/upload-resume';
   static const String analysis = '/analysis';
   static const String analysisResults = '/analysis-results';

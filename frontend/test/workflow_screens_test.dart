@@ -58,12 +58,9 @@ void main() {
       ProviderScope(
         overrides: [
           matchingJobsProvider.overrideWith(_StubMatchingJobsNotifier.new),
-<<<<<<< Updated upstream
-=======
           resumesProvider.overrideWith(_EmptyResumesNotifier.new),
           jobDetailsProvider('job-1').overrideWith((ref) async => _job),
           similarJobsProvider('job-1').overrideWith((ref) async => const []),
->>>>>>> Stashed changes
         ],
         child: const MaterialApp(
           home: Scaffold(body: JobDetailsScreen(job: _job)),

@@ -3,16 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/analysis_results/screens/analysis_results_screen.dart';
-<<<<<<< Updated upstream
-=======
 import '../../features/admin/screens/admin_users_screen.dart';
 import '../../features/admin/screens/admin_analytics_screen.dart';
 import '../../features/admin/screens/job_moderation_screen.dart';
->>>>>>> Stashed changes
 import '../../features/authentication/providers/auth_provider.dart';
 import '../../features/authentication/screens/auth_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/interview_preparation/screens/interview_prep_screen.dart';
+import '../../features/job_matching/screens/admin_jobs_screen.dart';
 import '../../features/job_matching/screens/job_details_screen.dart';
 import '../../features/job_matching/screens/matching_jobs_screen.dart';
 import '../../features/job_matching/screens/saved_applied_jobs_screen.dart';
@@ -80,9 +78,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final canAccess = session?.canAccessPortal ?? false;
       final onAuth = state.matchedLocation == AppRoutes.auth;
 
-<<<<<<< Updated upstream
-      if (!canAccess && !onAuth) {
-=======
       if ({
             AppRoutes.adminJobs,
             AppRoutes.adminUsers,
@@ -92,12 +87,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           session?.user?.role != 'ADMIN') {
         return AppRoutes.jobs;
       }
-      if (state.matchedLocation == AppRoutes.jobAlerts &&
-          session?.user?.role != 'CANDIDATE') {
-        return AppRoutes.jobs;
-      }
-      if (!canAccess && !onAuth && !isPublicAuthFlow) {
->>>>>>> Stashed changes
+      if (!canAccess && !onAuth) {
         return AppRoutes.auth;
       }
       if (canAccess && onAuth) {
@@ -175,8 +165,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-<<<<<<< Updated upstream
-=======
             path: AppRoutes.adminJobs,
             pageBuilder: (context, state) => _buildTransitionPage(
               state: state,
@@ -205,7 +193,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
->>>>>>> Stashed changes
             path: AppRoutes.jobDetails,
             pageBuilder: (context, state) {
               final extra = state.extra;

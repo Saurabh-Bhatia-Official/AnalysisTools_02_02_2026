@@ -17,11 +17,8 @@ import '../../admin/screens/admin_analytics_screen.dart';
 import '../../job_matching/providers/jobs_provider.dart';
 import '../../resume_analysis/providers/analysis_provider.dart';
 import '../../resume_upload/providers/resume_provider.dart';
-<<<<<<< Updated upstream
-=======
 import '../../profile/providers/profile_provider.dart';
 import '../../profile/widgets/profile_completeness_card.dart';
->>>>>>> Stashed changes
 import '../providers/dashboard_provider.dart';
 
 /// Main dashboard for job discovery, resume analysis, and application tracking.

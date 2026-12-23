@@ -18,6 +18,7 @@ class _NavItem {
     required this.activeIcon,
     required this.route,
     required this.section,
+    this.adminOnly = false,
   });
 
   final String label;
@@ -25,6 +26,7 @@ class _NavItem {
   final IconData activeIcon;
   final String route;
   final String section;
+  final bool adminOnly;
 }
 
 const List<_NavItem> _sidebarItems = [
@@ -71,8 +73,6 @@ const List<_NavItem> _sidebarItems = [
     section: 'CAREER',
   ),
   _NavItem(
-<<<<<<< Updated upstream
-=======
     label: 'Manage Jobs',
     icon: Icons.edit_note_outlined,
     activeIcon: Icons.edit_note_rounded,
@@ -105,7 +105,6 @@ const List<_NavItem> _sidebarItems = [
     adminOnly: true,
   ),
   _NavItem(
->>>>>>> Stashed changes
     label: 'Applied Jobs',
     icon: Icons.fact_check_outlined,
     activeIcon: Icons.fact_check_rounded,
@@ -195,12 +194,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
     if (path == AppRoutes.jobs ||
         path == AppRoutes.jobDetails ||
-<<<<<<< Updated upstream
-=======
         path == AppRoutes.adminJobs ||
         path == AppRoutes.adminAnalytics ||
-        path == AppRoutes.jobAlerts ||
->>>>>>> Stashed changes
         path == AppRoutes.appliedJobs ||
         path == AppRoutes.savedJobs) {
       return 2;
@@ -285,6 +280,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               userName: profile?.fullName,
               userEmail: profile?.email,
               isGuest: auth?.isGuestPreview ?? true,
+              role: auth?.user?.role,
               onSelectRoute: (route) {
                 Navigator.of(context).pop();
                 context.go(route);
@@ -365,6 +361,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               userName: profile?.fullName,
               userEmail: profile?.email,
               isGuest: !(auth?.isAuthenticated ?? false),
+              role: auth?.user?.role,
               onSelectRoute: (route) => context.go(route),
               onLogout: _handleLogout,
               onToggleCollapse: () =>
@@ -471,6 +468,7 @@ class _SidebarContent extends StatelessWidget {
     required this.userName,
     required this.userEmail,
     required this.isGuest,
+    this.role,
     required this.onSelectRoute,
     required this.onLogout,
     required this.onToggleCollapse,
@@ -481,6 +479,7 @@ class _SidebarContent extends StatelessWidget {
   final String? userName;
   final String? userEmail;
   final bool isGuest;
+  final String? role;
   final ValueChanged<String> onSelectRoute;
   final VoidCallback onLogout;
   final VoidCallback? onToggleCollapse;
@@ -571,7 +570,9 @@ class _SidebarContent extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             children: [
-              for (final item in _sidebarItems) ...[
+              for (final item in _sidebarItems.where(
+                (item) => !item.adminOnly || role == 'ADMIN',
+              )) ...[
                 if (!collapsed && item.section != lastSection) ...[
                   if (lastSection != null) const SizedBox(height: 12),
                   Padding(

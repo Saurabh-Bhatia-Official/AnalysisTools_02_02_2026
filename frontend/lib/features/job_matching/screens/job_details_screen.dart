@@ -9,11 +9,8 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../models/job_listing.dart';
 import '../providers/jobs_provider.dart';
-<<<<<<< Updated upstream
-=======
 import '../widgets/direct_apply_dialog.dart';
 import '../widgets/job_card.dart';
->>>>>>> Stashed changes
 
 class JobDetailsScreen extends ConsumerStatefulWidget {
   const JobDetailsScreen({super.key, required this.job});
@@ -75,8 +72,6 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
     }
   }
 
-<<<<<<< Updated upstream
-=======
   Future<void> _applyRelated(JobListing job) async {
     final selection = await showDialog<DirectApplySelection>(
       context: context,
@@ -113,7 +108,6 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
     );
   }
 
->>>>>>> Stashed changes
   @override
   Widget build(BuildContext context) {
     final padding = Responsive.pagePadding(context);
