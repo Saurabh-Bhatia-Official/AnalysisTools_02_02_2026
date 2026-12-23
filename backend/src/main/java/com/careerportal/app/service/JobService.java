@@ -155,12 +155,8 @@ public class JobService {
                 .orElse(null);
         boolean isSaved = savedJobRepository
                 .existsByCandidateIdAndJobId(user.getId(), jobId);
-        return JobResponse.from(
-                job,
-                resumeSkills,
-                isSaved,
-                application != null,
-                application == null ? null : application.getStatus());
+        return jobMatchService.toCandidateJob(job, user.getId(), resumeSkills, isSaved,
+                application != null, application == null ? null : application.getStatus());
     }
 
     @Transactional
@@ -198,13 +194,49 @@ public class JobService {
         User admin = getAdmin(email);
         Job job = getOwnedJob(jobId, admin.getId());
 
-        if (job.getStatus() != JobStatus.PUBLISHED) {
+        if (job.getStatus() != JobStatus.PUBLISHED && job.getStatus() != JobStatus.PAUSED) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Only published jobs can be closed.");
         }
 
         job.setStatus(JobStatus.CLOSED);
         return jobMatchService.toAdminJob(jobRepository.save(job));
+    }
+
+    @Transactional
+    public JobResponse updateStatus(Long jobId, JobStatus requestedStatus, String email) {
+        User admin = getAdmin(email);
+        Job job = getOwnedJob(jobId, admin.getId());
+        JobStatus current = job.getStatus();
+        if (requestedStatus == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job status is required.");
+        }
+        boolean valid = switch (current) {
+            case DRAFT -> requestedStatus == JobStatus.PUBLISHED || requestedStatus == JobStatus.CLOSED;
+            case PUBLISHED -> requestedStatus == JobStatus.PAUSED || requestedStatus == JobStatus.CLOSED;
+            case PAUSED -> requestedStatus == JobStatus.PUBLISHED || requestedStatus == JobStatus.CLOSED;
+            case CLOSED -> false;
+        };
+        if (!valid) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The requested job status transition is not allowed.");
+        }
+        if (requestedStatus == JobStatus.PUBLISHED
+                && (job.getModerationStatus() != JobModerationStatus.APPROVED
+                    || (job.getExpiresAt() != null && !job.getExpiresAt().isAfter(LocalDateTime.now())))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only approved, unexpired jobs can be published.");
+        }
+        job.setStatus(requestedStatus);
+        return jobMatchService.toAdminJob(jobRepository.save(job));
+    }
+
+    @Transactional
+    public int archiveExpiredJobs(LocalDateTime now) {
+        List<Job> expired = jobRepository.findExpiredActiveJobs(now);
+        expired.forEach(job -> job.setStatus(JobStatus.CLOSED));
+        jobRepository.saveAll(expired);
+        return expired.size();
     }
 
     public List<JobResponse> searchJobs(
@@ -263,11 +295,8 @@ public class JobService {
         return jobs.stream()
                 .map(job -> {
                     Application application = applicationsByJobId.get(job.getId());
-                    return JobResponse.from(
-                            job,
-                            resumeSkills,
-                            savedJobIds.contains(job.getId()),
-                            application != null,
+                    return jobMatchService.toCandidateJob(job, candidate.getId(), resumeSkills,
+                            savedJobIds.contains(job.getId()), application != null,
                             application == null ? null : application.getStatus());
                 })
                 .toList();

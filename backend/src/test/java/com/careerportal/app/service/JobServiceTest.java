@@ -5,6 +5,8 @@ import com.careerportal.app.model.JobStatus;
 import com.careerportal.app.model.Role;
 import com.careerportal.app.model.SavedJob;
 import com.careerportal.app.model.User;
+import com.careerportal.app.model.ApplicationStatus;
+import com.careerportal.app.dto.JobResponse;
 import com.careerportal.app.repository.ApplicationRepository;
 import com.careerportal.app.repository.JobRepository;
 import com.careerportal.app.repository.SavedJobRepository;
@@ -128,6 +130,8 @@ class JobServiceTest {
         when(applicationRepository.findByCandidateIdAndJobIdIn(8L, List.of(24L)))
                 .thenReturn(List.of());
         when(jobMatchService.skillsForCandidate(8L, null)).thenReturn(List.of());
+        when(jobMatchService.toCandidateJob(job, 8L, List.of(), true, false, null))
+                .thenReturn(JobResponse.from(job, List.of(), true, false, null));
 
         var firstSave = jobService.saveJob(24L, candidate.getEmail());
         var repeatedSave = jobService.saveJob(24L, candidate.getEmail());
@@ -156,6 +160,8 @@ class JobServiceTest {
         when(applicationRepository.findByCandidateIdAndJobIdIn(8L, List.of(24L)))
                 .thenReturn(List.of());
         when(jobMatchService.skillsForCandidate(8L, null)).thenReturn(List.of());
+        when(jobMatchService.toCandidateJob(job, 8L, List.of(), true, false, null))
+                .thenReturn(JobResponse.from(job, List.of(), true, false, null));
 
         var savedJobs = jobService.getSavedJobs(candidate.getEmail(), null);
 

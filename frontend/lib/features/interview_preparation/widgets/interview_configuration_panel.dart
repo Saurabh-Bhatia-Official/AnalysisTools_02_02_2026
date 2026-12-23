@@ -150,6 +150,7 @@ class InterviewConfigurationPanel extends ConsumerWidget {
                             AIProvider.openAI => 'e.g. gpt-4o-mini',
                             AIProvider.claude => 'e.g. claude-3-5-sonnet',
                             AIProvider.llama => 'e.g. llama-3.3-70b-versatile',
+                            AIProvider.ollama => 'e.g. llama3.2',
                           },
                           border: const OutlineInputBorder(),
                           isDense: true,

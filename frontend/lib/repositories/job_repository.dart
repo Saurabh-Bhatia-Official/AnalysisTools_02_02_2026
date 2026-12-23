@@ -128,6 +128,15 @@ class JobRepository {
     throw const FormatException('Unexpected close job response from API.');
   }
 
+  Future<JobListing> setJobStatus(String jobId, String status) async {
+    final data = await _api.patch(
+      ApiEndpoints.jobStatus(jobId),
+      data: {'status': status},
+    );
+    if (data is Map<String, dynamic>) return JobListing.fromJson(data);
+    throw const FormatException('Unexpected job status response from API.');
+  }
+
   Future<List<JobListing>> fetchAppliedJobs() async {
     final applications = await fetchMyApplications();
     return applications
@@ -177,10 +186,10 @@ class JobRepository {
     return _extractJobs(data);
   }
 
-  Future<JobApplication> applyToJob(String jobId, {String? resumeId}) async {
+  Future<JobApplication> applyToJob(String jobId, {String? resumeId, String? analysisId}) async {
     final data = await _api.post(
       ApiEndpoints.applyJob(jobId),
-      data: {'resumeId': ?resumeId},
+      data: {'resumeId': ?resumeId, 'analysisId': ?analysisId},
     );
     if (data is Map<String, dynamic>) {
       return JobApplication.fromJson(data);

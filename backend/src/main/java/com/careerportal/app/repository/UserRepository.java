@@ -34,6 +34,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByRole(Role role);
 
     long countByRoleAndAccountStatus(Role role, AccountStatus accountStatus);
+    long countByAccountStatus(AccountStatus accountStatus);
+    long countByCreatedAtBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
+    long countByRoleAndCreatedAtBetween(Role role, java.time.LocalDateTime from, java.time.LocalDateTime to);
+    long countByAccountStatusAndCreatedAtBetween(AccountStatus accountStatus, java.time.LocalDateTime from, java.time.LocalDateTime to);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select user from User user where user.role = com.careerportal.app.model.Role.ADMIN "

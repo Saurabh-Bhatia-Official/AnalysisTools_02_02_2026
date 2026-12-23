@@ -9,8 +9,12 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/metric_stat_card.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../models/recruiter_profile.dart';
 import '../../../models/user_profile.dart';
+import '../../../repositories/repositories_provider.dart';
+import '../../authentication/providers/auth_provider.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
+import '../providers/platform_extensions_provider.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/edit_profile_dialog.dart';
 
@@ -43,6 +47,8 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final padding = Responsive.pagePadding(context);
     final profileAsync = ref.watch(profileProvider);
+    final auth = ref.watch(authProvider).value;
+    final isAdmin = auth?.user?.role == 'ADMIN';
     final stats = ref.watch(dashboardStatsProvider).value;
 
     return SingleChildScrollView(
@@ -62,7 +68,7 @@ class ProfileScreen extends ConsumerWidget {
                   icon: const Icon(Icons.settings_outlined, size: 18),
                   label: const Text('Settings'),
                 ),
-                if (profileAsync.value != null)
+                if (profileAsync.value != null && !isAdmin)
                   FilledButton.icon(
                     onPressed: () =>
                         _editProfile(context, ref, profileAsync.value!),
@@ -431,6 +437,190 @@ class ProfileScreen extends ConsumerWidget {
                       );
                     },
                   ),
+                ],
+              );
+            },
+          ),
+          if (auth?.isAuthenticated == true && isAdmin) ...[
+            const SizedBox(height: 20),
+            const _RecruiterProfileCard(),
+          ],
+          if (auth?.isAuthenticated == true && !isAdmin) ...[
+            const SizedBox(height: 20),
+            const _EndorsementsCard(),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RecruiterProfileCard extends ConsumerWidget {
+  const _RecruiterProfileCard();
+
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    RecruiterProfile current,
+  ) async {
+    final nameCtrl = TextEditingController(text: current.fullName);
+    final companyCtrl = TextEditingController(text: current.companyName ?? '');
+    final titleCtrl = TextEditingController(text: current.title ?? '');
+    final deptCtrl = TextEditingController(text: current.department ?? '');
+    final locCtrl = TextEditingController(text: current.location ?? '');
+    final webCtrl = TextEditingController(text: current.website ?? '');
+    final phoneCtrl = TextEditingController(text: current.phone ?? '');
+    final bioCtrl = TextEditingController(text: current.bio ?? '');
+
+    final saved = await showDialog<RecruiterProfile>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Recruiter Profile'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
+                TextField(controller: companyCtrl, decoration: const InputDecoration(labelText: 'Company')),
+                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
+                TextField(controller: deptCtrl, decoration: const InputDecoration(labelText: 'Department')),
+                TextField(controller: locCtrl, decoration: const InputDecoration(labelText: 'Location')),
+                TextField(controller: webCtrl, decoration: const InputDecoration(labelText: 'Website')),
+                TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone')),
+                TextField(controller: bioCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(RecruiterProfile(
+              id: current.id,
+              fullName: nameCtrl.text.trim(),
+              role: current.role,
+              companyName: companyCtrl.text.trim(),
+              title: titleCtrl.text.trim(),
+              department: deptCtrl.text.trim(),
+              location: locCtrl.text.trim(),
+              website: webCtrl.text.trim(),
+              phone: phoneCtrl.text.trim(),
+              bio: bioCtrl.text.trim(),
+              jobsPosted: current.jobsPosted,
+            )),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    for (final c in [nameCtrl, companyCtrl, titleCtrl, deptCtrl, locCtrl, webCtrl, phoneCtrl, bioCtrl]) {
+      c.dispose();
+    }
+    if (saved == null) return;
+    try {
+      await ref.read(platformExtensionsRepositoryProvider).updateMyRecruiterProfile(saved);
+      ref.invalidate(recruiterProfileProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recruiter profile updated.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(recruiterProfileProvider);
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: async.when(
+        loading: () => const LinearProgressIndicator(),
+        error: (error, _) => Text('Could not load recruiter profile: $error'),
+        data: (profile) {
+          if (profile == null) return const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Recruiter Profile Details', style: Theme.of(context).textTheme.titleLarge),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => _edit(context, ref, profile),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text('Company: ${profile.companyName ?? 'Not set'}'),
+              Text('Title: ${profile.title ?? 'Not set'}  •  Department: ${profile.department ?? 'Not set'}'),
+              Text('Location: ${profile.location ?? 'Not set'}  •  Jobs posted: ${profile.jobsPosted}'),
+              if (profile.website != null && profile.website!.isNotEmpty) Text('Website: ${profile.website}'),
+              if (profile.bio != null && profile.bio!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(profile.bio!),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _EndorsementsCard extends ConsumerWidget {
+  const _EndorsementsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(myEndorsementsProvider);
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Endorsements', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          async.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (error, _) => Text('Could not load endorsements: $error'),
+            data: (items) {
+              if (items.isEmpty) {
+                return const Text('No endorsements received yet.');
+              }
+              return Column(
+                children: [
+                  for (final e in items)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.verified_outlined, color: AppColors.primaryGreen),
+                      title: Text('${e.skill} • ${e.authorName}'),
+                      subtitle: Text(
+                        '${e.relationship == null ? '' : '${e.relationship} — '}${e.comment}',
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Remove endorsement',
+                        icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                        onPressed: () async {
+                          try {
+                            await ref.read(platformExtensionsRepositoryProvider).deleteEndorsement(e.id);
+                            ref.invalidate(myEndorsementsProvider);
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+                            }
+                          }
+                        },
+                      ),
+                    ),
                 ],
               );
             },

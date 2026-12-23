@@ -10,7 +10,10 @@ public record ResumeResponse(
         String fileName,
         Long fileSizeBytes,
         String fileType,
-        LocalDateTime uploadedAt) {
+        LocalDateTime uploadedAt,
+        int versionNumber,
+        boolean defaultResume,
+        Long supersedesResumeId) {
 
     public static ResumeResponse from(Resume resume) {
         String fileName = resume.getOriginalFileName();
@@ -24,6 +27,9 @@ public record ResumeResponse(
                 fileName,
                 resume.getFileSize(),
                 fileType,
-                resume.getUploadedAt());
+                resume.getUploadedAt(),
+                resume.getVersionNumber(),
+                resume.isDefaultResume(),
+                resume.getSupersedesResumeId());
     }
 }

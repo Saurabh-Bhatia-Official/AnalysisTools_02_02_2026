@@ -2,11 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/job_alert.dart';
 import '../../../repositories/repositories_provider.dart';
+import '../../authentication/providers/auth_provider.dart';
 
 class JobAlertsNotifier extends AsyncNotifier<List<JobAlert>> {
   @override
-  Future<List<JobAlert>> build() =>
-      ref.read(jobAlertRepositoryProvider).fetchAll();
+  Future<List<JobAlert>> build() async {
+    final session = ref.watch(authProvider).value;
+    if (session == null ||
+        !session.isAuthenticated ||
+        session.user?.role != 'CANDIDATE') {
+      return const [];
+    }
+    return ref.read(jobAlertRepositoryProvider).fetchAll();
+  }
 
   Future<void> refresh() async {
     state = const AsyncValue.loading();

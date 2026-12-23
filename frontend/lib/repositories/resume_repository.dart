@@ -66,6 +66,58 @@ class ResumeRepository {
     await _api.delete(ApiEndpoints.resumeById(resumeId));
   }
 
+  Future<ResumeDocument> setDefaultResume(String resumeId) async {
+    final data = await _api.patch(ApiEndpoints.defaultResume(resumeId));
+    if (data is Map<String, dynamic>) return ResumeDocument.fromJson(data);
+    throw const FormatException('Unexpected default resume response from API.');
+  }
+
+  Future<ResumeDocument> fetchDefaultResume() async {
+    final data = await _api.get(ApiEndpoints.defaultResumeCurrent);
+    if (data is Map<String, dynamic>) return ResumeDocument.fromJson(data);
+    throw const FormatException('Unexpected default resume response from API.');
+  }
+
+  Future<ResumeDocument> updateDefaultResume(String resumeId) async {
+    final data = await _api.put(
+      ApiEndpoints.defaultResumeCurrent,
+      data: {'resumeId': int.tryParse(resumeId) ?? resumeId},
+    );
+    if (data is Map<String, dynamic>) return ResumeDocument.fromJson(data);
+    throw const FormatException('Unexpected default resume response from API.');
+  }
+
+  Future<Map<String, dynamic>> previewResumeText(String resumeId) async {
+    final data = await _api.get(ApiEndpoints.previewResume(resumeId));
+    if (data is Map<String, dynamic>) return data;
+    throw const FormatException('Unexpected resume preview response from API.');
+  }
+
+  Future<List<ResumeDocument>> fetchResumeVersions(String resumeId) async {
+    final data = await _api.get(ApiEndpoints.resumeVersions(resumeId));
+    return _extractList(data).map(ResumeDocument.fromJson).toList();
+  }
+
+  Future<Map<String, dynamic>> pinResumeVersion(
+    String resumeId, {
+    String? label,
+  }) async {
+    final data = await _api.post(
+      ApiEndpoints.pinResume(resumeId),
+      data: label == null || label.trim().isEmpty ? null : {'label': label.trim()},
+    );
+    if (data is Map<String, dynamic>) return data;
+    throw const FormatException('Unexpected resume pin response from API.');
+  }
+
+  Future<List<Map<String, dynamic>>> fetchPinnedVersions() async {
+    final data = await _api.get(ApiEndpoints.resumePins);
+    if (data is! List) {
+      throw const FormatException('Unexpected pinned versions response from API.');
+    }
+    return data.whereType<Map<String, dynamic>>().toList();
+  }
+
   Future<Uint8List> downloadResume(String resumeId) {
     return _api.download(ApiEndpoints.downloadResume(resumeId));
   }

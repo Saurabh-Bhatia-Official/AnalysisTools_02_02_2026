@@ -97,11 +97,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             AppRoutes.jobModeration,
           }.contains(state.matchedLocation) &&
           session?.user?.role != 'ADMIN') {
-        return AppRoutes.jobs;
+        return session?.isAuthenticated == true
+            ? AppRoutes.dashboard
+            : AppRoutes.auth;
+      }
+      if ({
+            AppRoutes.jobAlerts,
+            AppRoutes.myResumes,
+            AppRoutes.uploadResume,
+            AppRoutes.appliedJobs,
+            AppRoutes.savedJobs,
+            AppRoutes.interviewPrep,
+            AppRoutes.progress,
+          }.contains(state.matchedLocation) &&
+          session?.user?.role == 'ADMIN') {
+        return AppRoutes.dashboard;
       }
       if (state.matchedLocation == AppRoutes.jobAlerts &&
           session?.user?.role != 'CANDIDATE') {
-        return AppRoutes.jobs;
+        return AppRoutes.dashboard;
       }
       if (!canAccess && !onAuth && !isPublicAuthFlow) {
         return AppRoutes.auth;

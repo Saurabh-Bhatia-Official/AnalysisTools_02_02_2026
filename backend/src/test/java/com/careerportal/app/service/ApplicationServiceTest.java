@@ -90,7 +90,7 @@ class ApplicationServiceTest {
                 .thenReturn(false);
         when(resumeRepository.findByIdAndUserId(31L, 8L))
                 .thenReturn(Optional.of(resume));
-        when(applicationRepository.save(any(Application.class)))
+        when(applicationRepository.saveAndFlush(any(Application.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Application application =
@@ -99,7 +99,7 @@ class ApplicationServiceTest {
         assertSame(candidate, application.getCandidate());
         assertSame(job, application.getJob());
         assertEquals(31L, application.getResumeId());
-        verify(applicationRepository).save(application);
+        verify(applicationRepository).saveAndFlush(application);
         org.mockito.ArgumentCaptor<ApplicationStatusHistory> history =
                 forClass(ApplicationStatusHistory.class);
         verify(historyRepository).save(history.capture());
@@ -118,7 +118,7 @@ class ApplicationServiceTest {
                 .thenReturn(false);
         when(resumeRepository.findByUserIdOrderByUploadedAtDesc(8L))
                 .thenReturn(List.of(resume));
-        when(applicationRepository.save(any(Application.class)))
+        when(applicationRepository.saveAndFlush(any(Application.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Application application =

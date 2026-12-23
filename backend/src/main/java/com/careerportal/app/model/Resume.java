@@ -23,6 +23,15 @@ public class Resume {
 
     private Long fileSize;
 
+    @Column(name = "version_number", nullable = false, columnDefinition = "integer default 1")
+    private int versionNumber = 1;
+
+    @Column(name = "is_default", nullable = false, columnDefinition = "boolean default false")
+    private boolean defaultResume;
+
+    @Column(name = "supersedes_resume_id")
+    private Long supersedesResumeId;
+
     private LocalDateTime uploadedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -76,6 +85,13 @@ public class Resume {
     public Long getFileSize() {
         return fileSize;
     }
+
+    public int getVersionNumber() { return versionNumber; }
+    public void setVersionNumber(int versionNumber) { this.versionNumber = Math.max(1, versionNumber); }
+    public boolean isDefaultResume() { return defaultResume; }
+    public void setDefaultResume(boolean defaultResume) { this.defaultResume = defaultResume; }
+    public Long getSupersedesResumeId() { return supersedesResumeId; }
+    public void setSupersedesResumeId(Long supersedesResumeId) { this.supersedesResumeId = supersedesResumeId; }
 
     public void setFileSize(Long fileSize) {
         this.fileSize = fileSize;

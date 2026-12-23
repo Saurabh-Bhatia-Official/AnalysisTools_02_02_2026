@@ -6,6 +6,7 @@ import '../../../models/auth_session.dart';
 import '../../../models/resume_analysis.dart';
 import '../../../repositories/repositories_provider.dart';
 import '../../authentication/providers/auth_provider.dart';
+import '../../dashboard/providers/dashboard_provider.dart';
 
 /// Holds the current resume analysis result and history from the backend API.
 class AnalysisNotifier extends AsyncNotifier<ResumeAnalysis?> {
@@ -45,6 +46,7 @@ class AnalysisNotifier extends AsyncNotifier<ResumeAnalysis?> {
           .analyzeResume(resumeId, options: options, accessToken: accessToken),
     );
     ref.invalidate(analysisHistoryProvider);
+    ref.invalidate(dashboardStatsProvider);
   }
 
   Future<void> loadAnalysis(String analysisId) async {

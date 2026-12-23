@@ -34,6 +34,9 @@ public class AIResumeAnalysisRecord {
     @Column(nullable = false)
     private Long resumeId;
 
+    @Column(name = "job_id")
+    private Long jobId;
+
     @Column(nullable = false, length = 255)
     private String resumeFileName;
 
@@ -76,6 +79,8 @@ public class AIResumeAnalysisRecord {
     public void setResumeId(Long resumeId) {
         this.resumeId = resumeId;
     }
+    public Long getJobId() { return jobId; }
+    public void setJobId(Long jobId) { this.jobId = jobId; }
 
     public String getResumeFileName() {
         return resumeFileName;

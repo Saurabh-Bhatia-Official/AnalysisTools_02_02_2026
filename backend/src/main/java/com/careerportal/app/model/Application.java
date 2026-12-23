@@ -42,6 +42,9 @@ public class Application {
     @Column(name = "resume_id")
     private Long resumeId;
 
+    @Column(name = "analysis_id")
+    private Long analysisId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private ApplicationStatus status = ApplicationStatus.APPLIED;
@@ -80,6 +83,8 @@ public class Application {
     public void setResumeId(Long resumeId) {
         this.resumeId = resumeId;
     }
+    public Long getAnalysisId() { return analysisId; }
+    public void setAnalysisId(Long analysisId) { this.analysisId = analysisId; }
 
     public ApplicationStatus getStatus() {
         return status;

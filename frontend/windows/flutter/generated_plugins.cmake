@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
+  firebase_core
   flutter_secure_storage_windows
 )
 

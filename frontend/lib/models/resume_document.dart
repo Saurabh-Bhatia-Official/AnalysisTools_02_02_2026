@@ -6,6 +6,9 @@ class ResumeDocument {
     required this.fileSizeBytes,
     required this.fileType,
     required this.uploadedAt,
+    this.versionNumber = 1,
+    this.isDefault = false,
+    this.supersedesResumeId,
     this.downloadUrl,
     this.latestAtsScore,
     this.status = 'Uploaded',
@@ -16,6 +19,9 @@ class ResumeDocument {
   final int fileSizeBytes;
   final String fileType;
   final DateTime uploadedAt;
+  final int versionNumber;
+  final bool isDefault;
+  final String? supersedesResumeId;
   final String? downloadUrl;
   final double? latestAtsScore;
   final String status;
@@ -29,6 +35,9 @@ class ResumeDocument {
       uploadedAt:
           DateTime.tryParse(json['uploadedAt']?.toString() ?? '') ??
           DateTime.now(),
+      versionNumber: (json['versionNumber'] as num?)?.toInt() ?? 1,
+      isDefault: json['defaultResume'] as bool? ?? false,
+      supersedesResumeId: json['supersedesResumeId']?.toString(),
       downloadUrl: json['downloadUrl']?.toString(),
       latestAtsScore: (json['latestAtsScore'] as num?)?.toDouble(),
       status: json['status']?.toString() ?? 'Uploaded',
@@ -41,6 +50,9 @@ class ResumeDocument {
     'fileSizeBytes': fileSizeBytes,
     'fileType': fileType,
     'uploadedAt': uploadedAt.toIso8601String(),
+    'versionNumber': versionNumber,
+    'defaultResume': isDefault,
+    'supersedesResumeId': supersedesResumeId,
     'downloadUrl': downloadUrl,
     'latestAtsScore': latestAtsScore,
     'status': status,

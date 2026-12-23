@@ -11,6 +11,7 @@ import com.careerportal.app.security.JwtService;
 import com.careerportal.app.security.SecurityConfig;
 import com.careerportal.app.service.AuthService;
 import com.careerportal.app.service.AccountRecoveryService;
+import com.careerportal.app.service.LoginSessionService;
 
 import java.util.Optional;
 
@@ -49,6 +50,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AccountRecoveryService accountRecoveryService;
+
+    @MockitoBean
+    private LoginSessionService loginSessionService;
 
     @MockitoBean
     private UserRepository userRepository;

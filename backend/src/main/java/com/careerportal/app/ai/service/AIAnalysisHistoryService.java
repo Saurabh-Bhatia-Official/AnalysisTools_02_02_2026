@@ -9,11 +9,16 @@ import com.careerportal.app.model.Resume;
 import com.careerportal.app.model.User;
 import com.careerportal.app.repository.ResumeRepository;
 import com.careerportal.app.repository.UserRepository;
+import com.careerportal.app.repository.JobRepository;
+import com.careerportal.app.model.Job;
+import com.careerportal.app.service.ResumeTextExtractionService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -29,20 +34,41 @@ public class AIAnalysisHistoryService {
     private final ResumeRepository resumeRepository;
     private final AIAnalysisPdfService pdfService;
     private final ObjectMapper objectMapper;
+    private final JobRepository jobRepository;
+    private final ResumeTextExtractionService textExtractionService;
+    private final LocalAtsScoringService localAtsScoringService;
+    private final boolean localFallbackEnabled;
 
+    @Autowired
     public AIAnalysisHistoryService(
             AIProviderSelectionService providerSelectionService,
             AIResumeAnalysisRepository analysisRepository,
             UserRepository userRepository,
             ResumeRepository resumeRepository,
             AIAnalysisPdfService pdfService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            JobRepository jobRepository,
+            ResumeTextExtractionService textExtractionService,
+            LocalAtsScoringService localAtsScoringService,
+            @Value("${app.ai.local-fallback-enabled:true}") boolean localFallbackEnabled) {
         this.providerSelectionService = providerSelectionService;
         this.analysisRepository = analysisRepository;
         this.userRepository = userRepository;
         this.resumeRepository = resumeRepository;
         this.pdfService = pdfService;
         this.objectMapper = objectMapper;
+        this.jobRepository = jobRepository;
+        this.textExtractionService = textExtractionService;
+        this.localAtsScoringService = localAtsScoringService;
+        this.localFallbackEnabled = localFallbackEnabled;
+    }
+
+    public AIAnalysisHistoryService(AIProviderSelectionService providerSelectionService,
+            AIResumeAnalysisRepository analysisRepository, UserRepository userRepository,
+            ResumeRepository resumeRepository, AIAnalysisPdfService pdfService,
+            ObjectMapper objectMapper) {
+        this(providerSelectionService, analysisRepository, userRepository, resumeRepository,
+                pdfService, objectMapper, null, null, null, false);
     }
 
     public AIAnalysisHistoryResponse analyzeResume(
@@ -54,19 +80,52 @@ public class AIAnalysisHistoryService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Resume not found"));
 
-        AIAnalysisResponse generated =
-                providerSelectionService.analyzeResume(email, request);
-        String normalizedResult = normalizeResult(generated.getResult());
+        if (request.getJobId() != null) {
+            if (jobRepository == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job analysis is unavailable.");
+            }
+            Job job = jobRepository.findEligiblePublishedById(request.getJobId(),
+                            java.time.LocalDateTime.now())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job not found."));
+            request.setJobDescription(job.getDescription());
+        }
+        AIAnalysisResponse generated;
+        String normalizedResult;
+        try {
+            generated = providerSelectionService.analyzeResume(email, request);
+            normalizedResult = normalizeResult(generated.getResult());
+        } catch (ResponseStatusException exception) {
+            if (!localFallbackEnabled || !exception.getStatusCode().is5xxServerError()) throw exception;
+            generated = localFallback(resume, request);
+            normalizedResult = normalizeResult(generated.getResult());
+        }
 
         AIResumeAnalysisRecord record = new AIResumeAnalysisRecord();
         record.setUser(user);
         record.setResumeId(resume.getId());
+        record.setJobId(request.getJobId());
         record.setResumeFileName(resume.getOriginalFileName());
         record.setProvider(generated.getProvider());
         record.setModel(generated.getModel());
         record.setResult(normalizedResult);
 
         return toResponse(analysisRepository.save(record));
+    }
+
+    private AIAnalysisResponse localFallback(Resume resume, AIResumeAnalysisRequest request) {
+        if (textExtractionService == null || localAtsScoringService == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "AI provider failed and local analysis is unavailable.");
+        }
+        try {
+            return localAtsScoringService.analyze(textExtractionService.extractText(resume),
+                    request.getJobDescription(), request.getJobId() == null ? null
+                            : jobRepository.findById(request.getJobId()).map(Job::getTitle).orElse(null),
+                    request.getAnalysisType());
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "AI provider failed and the local resume analysis could not read the document.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -106,6 +165,7 @@ public class AIAnalysisHistoryService {
         return new AIAnalysisHistoryResponse(
                 record.getId(),
                 record.getResumeId(),
+                record.getJobId(),
                 record.getResumeFileName(),
                 record.getAnalyzedAt(),
                 record.getProvider(),

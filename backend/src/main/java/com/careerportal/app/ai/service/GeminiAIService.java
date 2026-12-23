@@ -52,7 +52,7 @@ public class GeminiAIService {
         this.userRepository = userRepository;
         this.resumeParsingService = resumeParsingService;
 
-        this.restClient = RestClient.builder().build();
+        this.restClient = AIHttpClientFactory.create();
     }
 
     public AIAnalysisResponse generateAnalysis(
@@ -318,17 +318,6 @@ public class GeminiAIService {
 
         } catch (RestClientResponseException exception) {
 
-            System.err.println(
-                    "Gemini HTTP Status: "
-                    + exception.getStatusCode().value()
-            );
-
-            // Do not log API keys or request headers.
-            System.err.println(
-                    "Gemini Error Response: "
-                    + exception.getResponseBodyAsString()
-            );
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Gemini API returned HTTP "
@@ -336,11 +325,6 @@ public class GeminiAIService {
             );
 
         } catch (Exception exception) {
-
-            System.err.println(
-                    "Gemini Error Type: "
-                    + exception.getClass().getSimpleName()
-            );
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,

@@ -41,6 +41,11 @@ public class AIAPIKeyService {
 
         User user = getUser(email);
 
+        if (request.getProvider() == com.careerportal.app.ai.model.AIProvider.OLLAMA) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ollama uses the server-side local model configuration and does not require an API key.");
+        }
+
         String apiKey = request.getApiKey().trim();
 
         AIAPIKey entity = new AIAPIKey();

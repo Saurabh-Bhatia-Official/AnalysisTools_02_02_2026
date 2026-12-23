@@ -2,6 +2,7 @@
 package com.careerportal.app.security;
 
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -37,12 +38,18 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails, int tokenVersion) {
+        return generateToken(userDetails, tokenVersion, null);
+    }
+
+    public String generateToken(UserDetails userDetails, int tokenVersion, String sessionId) {
 
         long currentTime = System.currentTimeMillis();
 
         return Jwts.builder()
                 .subject(userDetails.getUsername())
                 .claim("tokenVersion", tokenVersion)
+                .claim("sid", sessionId)
+                .id(UUID.randomUUID().toString())
                 .issuedAt(new Date(currentTime))
                 .expiration(new Date(currentTime + 1000L * 60 * 60 * 24))
                 .signWith(signingKey)
@@ -51,6 +58,11 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return extractAllClaims(token).getSubject();
+    }
+
+    public String extractSessionId(String token) {
+        Object value = extractAllClaims(token).get("sid");
+        return value instanceof String sessionId && !sessionId.isBlank() ? sessionId : null;
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {

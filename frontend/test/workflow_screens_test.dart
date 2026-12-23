@@ -10,7 +10,11 @@ class _StubMatchingJobsNotifier extends MatchingJobsNotifier {
   Future<List<JobListing>> build() async => const [];
 
   @override
-  Future<String?> apply(String jobId, {String? resumeId}) async => null;
+  Future<String?> apply(
+    String jobId, {
+    String? resumeId,
+    String? analysisId,
+  }) async => null;
 }
 
 const _job = JobListing(

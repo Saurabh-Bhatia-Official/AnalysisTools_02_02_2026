@@ -177,7 +177,8 @@ public class Job {
     }
 
     public void setStatus(JobStatus status) {
-        if (this.status != JobStatus.PUBLISHED && status == JobStatus.PUBLISHED) {
+        if (this.status != JobStatus.PUBLISHED && status == JobStatus.PUBLISHED
+                && publishedAt == null) {
             publishedAt = LocalDateTime.now();
         }
         this.status = status;
@@ -203,7 +204,7 @@ public class Job {
     }
 
     public void setPublished(boolean published) {
-        if (!isPublished() && published) {
+        if (!isPublished() && published && publishedAt == null) {
             publishedAt = LocalDateTime.now();
         }
         this.published = published;

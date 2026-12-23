@@ -109,6 +109,14 @@ public record JobResponse(
                 job.getExpiresAt());
     }
 
+    public JobResponse withMatchPercentage(double score) {
+        return new JobResponse(id, title, companyName, location, jobType, workMode,
+                salaryRange, salaryMin, salaryMax, description, requiredSkills,
+                matchedSkills, missingSkills, Math.max(0, Math.min(100, score)), postedAt,
+                isSaved, isApplied, applicationStatus, status, experienceLevel,
+                moderationStatus, expiresAt);
+    }
+
     public static List<String> parseSkills(String skills) {
         if (skills == null || skills.isBlank()) {
             return List.of();

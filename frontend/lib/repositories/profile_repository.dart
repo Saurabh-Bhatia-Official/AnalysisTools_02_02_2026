@@ -54,4 +54,26 @@ class ProfileRepository {
     }
     throw const FormatException('Unexpected dashboard response from API.');
   }
+
+  Future<DashboardStats> fetchAdminDashboardStats({
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    final query = <String, dynamic>{
+      if (from != null) 'from': fmt(from),
+      if (to != null) 'to': fmt(to),
+    };
+    final data = await _api.get(
+      ApiEndpoints.adminDashboardStats,
+      queryParameters: query.isEmpty ? null : query,
+    );
+    if (data is Map<String, dynamic>) return DashboardStats.fromJson(data);
+    throw const FormatException(
+      'Unexpected administrator dashboard response from API.',
+    );
+  }
 }

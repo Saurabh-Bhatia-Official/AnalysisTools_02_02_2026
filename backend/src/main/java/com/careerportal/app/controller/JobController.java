@@ -3,6 +3,7 @@ package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.JobRequest;
 import com.careerportal.app.dto.JobResponse;
+import com.careerportal.app.dto.JobLifecycleRequest;
 import com.careerportal.app.service.JobService;
 
 import jakarta.validation.Valid;
@@ -141,6 +142,16 @@ public class JobController {
                                 authentication.getName());
 
                 return ResponseEntity.ok(job);
+        }
+
+        @PatchMapping("/{jobId}/status")
+        @PreAuthorize("hasRole('ADMIN')")
+        public ResponseEntity<JobResponse> updateStatus(
+                        @PathVariable Long jobId,
+                        @Valid @RequestBody JobLifecycleRequest request,
+                        Authentication authentication) {
+                return ResponseEntity.ok(jobService.updateStatus(
+                                jobId, request.status(), authentication.getName()));
         }
 
         @DeleteMapping("/{jobId}")

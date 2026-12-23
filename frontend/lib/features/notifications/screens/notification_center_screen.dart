@@ -3,16 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../models/app_notification.dart';
 import '../../job_matching/providers/jobs_provider.dart';
 import '../providers/notifications_provider.dart';
+import '../../../repositories/repositories_provider.dart';
 
-class NotificationCenterScreen extends ConsumerWidget {
+class NotificationCenterScreen extends ConsumerStatefulWidget {
   const NotificationCenterScreen({super.key});
+
+  @override
+  ConsumerState<NotificationCenterScreen> createState() =>
+      _NotificationCenterScreenState();
+}
+
+class _NotificationCenterScreenState
+    extends ConsumerState<NotificationCenterScreen> {
+  bool _isEnablingPush = false;
+  String? _pushStatusMessage;
+  bool _pushError = false;
 
   Future<void> _open(
     BuildContext context,
-    WidgetRef ref,
     AppNotification item,
   ) async {
     try {
@@ -49,7 +61,7 @@ class NotificationCenterScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _clear(BuildContext context, WidgetRef ref) async {
+  Future<void> _clear(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -80,10 +92,54 @@ class NotificationCenterScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _enablePush(BuildContext context) async {
+    setState(() {
+      _isEnablingPush = true;
+      _pushStatusMessage = null;
+      _pushError = false;
+    });
+    try {
+      await ref.read(pushRegistrationServiceProvider).registerCurrentDevice();
+      ref.invalidate(registeredDevicesProvider);
+      if (mounted) {
+        setState(() {
+          _pushStatusMessage = 'Push notifications enabled for this device.';
+          _pushError = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _pushStatusMessage = error.toString().replaceFirst(
+            'Bad state: ',
+            '',
+          );
+          _pushError = true;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isEnablingPush = false);
+      }
+    }
+  }
+
+  Future<void> _removeDevice(BuildContext context, String id) async {
+    try {
+      await ref.read(notificationRepositoryProvider).unregisterDevice(id);
+      ref.invalidate(registeredDevicesProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(notificationCenterProvider);
     final unread = ref.watch(unreadNotificationCountProvider).value ?? 0;
+    final devices = ref.watch(registeredDevicesProvider);
     return RefreshIndicator(
       onRefresh: () => ref.read(notificationCenterProvider.notifier).refresh(),
       child: ListView(
@@ -123,10 +179,104 @@ class NotificationCenterScreen extends ConsumerWidget {
                 ),
               IconButton(
                 tooltip: 'Clear all',
-                onPressed: () => _clear(context, ref),
+                onPressed: () => _clear(context),
                 icon: const Icon(Icons.delete_sweep_outlined),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Push notifications',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            'Receive instant alerts for status updates and matching jobs.',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _isEnablingPush
+                          ? null
+                          : () => _enablePush(context),
+                      icon: _isEnablingPush
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.notifications_active_outlined,
+                              size: 18,
+                            ),
+                      label: const Text('Enable this device'),
+                    ),
+                  ],
+                ),
+                if (_pushStatusMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _pushStatusMessage!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: _pushError
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                devices.when(
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, _) => Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Registered push devices could not be loaded.',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            ref.invalidate(registeredDevicesProvider),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                  data: (items) => items.isEmpty
+                      ? const Text(
+                          'No push devices registered yet. In-app notifications remain active.',
+                          style: TextStyle(fontSize: 12),
+                        )
+                      : Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final device in items)
+                              Chip(
+                                label: Text(
+                                  device['platform']?.toString() ?? 'Device',
+                                ),
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () => _removeDevice(
+                                  context,
+                                  device['id'].toString(),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           state.when(
@@ -184,7 +334,7 @@ class NotificationCenterScreen extends ConsumerWidget {
                           '${item.message}${item.createdAt == null ? '' : '\n${item.createdAt!.toLocal()}'}',
                         ),
                         isThreeLine: true,
-                        onTap: () => _open(context, ref, item),
+                        onTap: () => _open(context, item),
                         trailing: IconButton(
                           tooltip: 'Delete',
                           icon: const Icon(Icons.close),

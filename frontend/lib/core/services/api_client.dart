@@ -8,12 +8,15 @@ import 'storage_service.dart';
 /// Shared HTTP client configured with auth token injection and uniform errors.
 class ApiClient {
   static final RegExp _providerHttpFailurePattern = RegExp(
-    r'\b(Gemini|OpenAI|Claude|Groq)\s+API\s+returned\s+HTTP\s+(\d{3})\b',
+    r'\b(Gemini|OpenAI|Claude|Groq|Ollama)\s+API\s+returned\s+HTTP\s+(\d{3})\b',
     caseSensitive: false,
   );
 
-  ApiClient({required StorageService storageService, Dio? dio})
-    : _storage = storageService,
+  ApiClient({
+    required StorageService storageService,
+    Dio? dio,
+    this.onSessionExpired,
+  }) : _storage = storageService,
       _dio =
           dio ??
           Dio(
@@ -60,12 +63,63 @@ class ApiClient {
             );
           }
         },
+        onError: (error, handler) async {
+          final request = error.requestOptions;
+          final isAuthFlowPath =
+              request.path.endsWith('/auth/refresh') ||
+              request.path.endsWith('/auth/login') ||
+              request.path.endsWith('/auth/register') ||
+              request.path.endsWith('/auth/logout') ||
+              request.path.endsWith('/auth/verify-email') ||
+              request.path.endsWith('/auth/resend-verification-otp') ||
+              request.path.endsWith('/auth/forgot-password') ||
+              request.path.endsWith('/auth/verify-reset-otp') ||
+              request.path.endsWith('/auth/resend-reset-otp') ||
+              request.path.endsWith('/auth/reset-password');
+          if (error.response?.statusCode != 401 ||
+              request.extra['authRefreshRetried'] == true ||
+              isAuthFlowPath) {
+            if (error.response?.statusCode == 401 &&
+                request.extra['authRefreshRetried'] == true &&
+                !isAuthFlowPath) {
+              await _storage.clearSession();
+              onSessionExpired?.call();
+            }
+            handler.next(error);
+            return;
+          }
+          final refreshToken = await _storage.getRefreshToken();
+          if (refreshToken == null || refreshToken.isEmpty) {
+            final existingToken = await _storage.getToken();
+            if (existingToken != null && existingToken.isNotEmpty) {
+              await _storage.clearSession();
+              onSessionExpired?.call();
+            }
+            handler.next(error);
+            return;
+          }
+          final newAccessToken = await _refreshAccessToken(refreshToken);
+          if (newAccessToken == null) {
+            onSessionExpired?.call();
+            handler.next(error);
+            return;
+          }
+          request.extra['authRefreshRetried'] = true;
+          request.headers['Authorization'] = 'Bearer $newAccessToken';
+          try {
+            handler.resolve(await _dio.fetch<dynamic>(request));
+          } on DioException catch (retryError) {
+            handler.next(retryError);
+          }
+        },
       ),
     );
   }
 
   final StorageService _storage;
   final Dio _dio;
+  final void Function()? onSessionExpired;
+  Future<String?>? _refreshInProgress;
 
   String get baseUrl => _storage.getApiBaseUrl();
 
@@ -137,6 +191,51 @@ class ApiClient {
       responseType: responseType,
       headers: {'Authorization': 'Bearer $trimmedToken'},
     );
+  }
+
+  Future<String?> _refreshAccessToken(String refreshToken) async {
+    final pending = _refreshInProgress;
+    if (pending != null) return pending;
+    final future = () async {
+      final refreshDio = Dio(BaseOptions(
+        baseUrl: _storage.getApiBaseUrl(),
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 15),
+      ));
+      try {
+        final response = await refreshDio.post<dynamic>(
+          '/auth/refresh',
+          data: {'refreshToken': refreshToken},
+        );
+        if (response.data is! Map<String, dynamic>) return null;
+        final data = response.data as Map<String, dynamic>;
+        final accessToken = (data['token'] ?? data['accessToken'])?.toString();
+        final rotatedRefreshToken = data['refreshToken']?.toString();
+        if (accessToken == null || accessToken.isEmpty ||
+            rotatedRefreshToken == null || rotatedRefreshToken.isEmpty) {
+          await _storage.clearSession();
+          return null;
+        }
+        await _storage.saveToken(accessToken);
+        await _storage.saveRefreshToken(rotatedRefreshToken);
+        return accessToken;
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 401 ||
+            error.response?.statusCode == 400) {
+          await _storage.clearSession();
+        }
+        return null;
+      } finally {
+        refreshDio.close(force: true);
+      }
+    }();
+    _refreshInProgress = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_refreshInProgress, future)) _refreshInProgress = null;
+    }
   }
 
   Future<dynamic> put(String path, {Object? data}) async {
@@ -278,11 +377,14 @@ class ApiClient {
     }
 
     if (statusCode == 429) {
+      final retryAfterHeader = error.response?.headers.value('retry-after');
+      final retryAfterSeconds = int.tryParse(retryAfterHeader?.trim() ?? '');
       return ApiException(
         message:
             serverMessage ??
             'Too many requests. Wait a moment, then try again.',
         statusCode: statusCode,
+        retryAfterSeconds: retryAfterSeconds,
         isRateLimited: true,
       );
     }
@@ -301,8 +403,9 @@ class ApiClient {
     if (providerFailure != null) {
       final provider = _providerDisplayName(providerFailure.provider);
       final providerStatusCode = providerFailure.statusCode;
-      final isTemporary =
-          providerStatusCode == 429 || providerStatusCode == 503;
+      final isTemporary = providerStatusCode == 429 ||
+          providerStatusCode == 500 || providerStatusCode == 502 ||
+          providerStatusCode == 503;
       final isRetryable = isTemporary && (providerFailure.retryable ?? true);
       final message = switch (providerStatusCode) {
         401 || 403 =>
@@ -313,6 +416,8 @@ class ApiClient {
           '$provider is temporarily rate-limited (HTTP 429). Wait a moment, then retry.',
         503 =>
           '$provider is temporarily unavailable due to high demand (HTTP 503). Please retry shortly.',
+        500 || 502 =>
+          '$provider is temporarily unavailable (HTTP $providerStatusCode). Please retry shortly.',
         _ =>
           '$provider returned an error (HTTP $providerStatusCode). Check provider status and settings.',
       };
@@ -366,6 +471,7 @@ class ApiClient {
       'openai' => 'OpenAI',
       'claude' => 'Claude',
       'groq' || 'meta_llama' => 'Llama (Groq)',
+      'ollama' => 'Ollama (local)',
       _ => 'AI provider',
     };
   }

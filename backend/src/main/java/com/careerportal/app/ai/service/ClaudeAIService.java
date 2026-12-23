@@ -41,7 +41,7 @@ public class ClaudeAIService {
                 this.encryptionService = encryptionService;
                 this.userRepository = userRepository;
                 this.resumeParsingService = resumeParsingService;
-                this.restClient = RestClient.builder().build();
+                this.restClient = AIHttpClientFactory.create();
         }
 
         public AIAnalysisResponse analyzeResume(
@@ -265,24 +265,12 @@ public class ClaudeAIService {
 
                 } catch (RestClientResponseException exception) {
 
-                        System.err.println(
-                                        "Claude HTTP Status: "
-                                                        + exception.getStatusCode().value());
-
-                        System.err.println(
-                                        "Claude Error Details: "
-                                                        + exception.getResponseBodyAsString());
-
                         throw new ResponseStatusException(
                                         HttpStatus.BAD_GATEWAY,
                                         "Claude API returned HTTP "
                                                         + exception.getStatusCode().value());
 
                 } catch (Exception exception) {
-
-                        System.err.println(
-                                        "Claude Error Type: "
-                                                        + exception.getClass().getSimpleName());
 
                         throw new ResponseStatusException(
                                         HttpStatus.BAD_GATEWAY,

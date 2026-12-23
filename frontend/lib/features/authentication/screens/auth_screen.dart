@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,11 +40,42 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _obscureConfirm = true;
   bool _isSubmitting = false;
   String? _errorMessage;
+  Timer? _lockoutTimer;
+  int _lockoutRemainingSeconds = 0;
 
   @override
   void initState() {
     super.initState();
     _queueSuccessMessage(widget.successMessage);
+    _syncLockoutTimer();
+  }
+
+  void _syncLockoutTimer() {
+    _lockoutTimer?.cancel();
+    final deadline = ref.read(authLockoutUntilProvider);
+    if (deadline == null || !deadline.isAfter(DateTime.now())) {
+      _lockoutRemainingSeconds = 0;
+      return;
+    }
+    _lockoutRemainingSeconds =
+        deadline.difference(DateTime.now()).inSeconds + 1;
+    _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final currentDeadline = ref.read(authLockoutUntilProvider);
+      if (currentDeadline == null || !currentDeadline.isAfter(DateTime.now())) {
+        timer.cancel();
+        ref.read(authLockoutUntilProvider.notifier).clear();
+        setState(() => _lockoutRemainingSeconds = 0);
+      } else {
+        setState(() {
+          _lockoutRemainingSeconds =
+              currentDeadline.difference(DateTime.now()).inSeconds + 1;
+        });
+      }
+    });
   }
 
   @override
@@ -71,6 +104,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   void dispose() {
+    _lockoutTimer?.cancel();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -79,6 +113,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submitForm() async {
+    if (_lockoutRemainingSeconds > 0) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final creatingAccount = _isSignUp;
 
@@ -100,6 +135,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           );
 
     if (!mounted) return;
+    _syncLockoutTimer();
     setState(() => _isSubmitting = false);
 
     if (error != null) {
@@ -110,11 +146,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (creatingAccount) {
       context.push(AppRoutes.verifyEmail, extra: _emailController.text.trim());
     } else {
-      context.go(
-        widget.completeProfileAfterLogin
-            ? AppRoutes.createProfile
-            : AppRoutes.jobs,
-      );
+      final role = ref.read(authProvider).value?.user?.role;
+      final destination = role == 'ADMIN'
+          ? AppRoutes.dashboard
+          : widget.completeProfileAfterLogin
+          ? AppRoutes.createProfile
+          : AppRoutes.jobs;
+      context.go(destination);
     }
   }
 
@@ -182,6 +220,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         (authState.hasError
             ? 'Unable to restore your session: ${authState.error}'
             : null);
+    final isLockedOut = _lockoutRemainingSeconds > 0;
     final isWide = !Responsive.isMobile(context);
 
     final formContent = Center(
@@ -430,28 +469,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       else
                         const SizedBox(height: 18),
 
-                      if (visibleErrorMessage != null) ...[
+                      if (visibleErrorMessage != null || isLockedOut) ...[
                         Container(
                           padding: const EdgeInsets.all(12),
                           margin: const EdgeInsets.only(bottom: 14),
                           decoration: BoxDecoration(
-                            color: AppColors.errorSurface,
+                            color: isLockedOut
+                                ? AppColors.warningSurface
+                                : AppColors.errorSurface,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                color: AppColors.error,
+                              Icon(
+                                isLockedOut
+                                    ? Icons.lock_clock_outlined
+                                    : Icons.error_outline_rounded,
+                                color: isLockedOut
+                                    ? AppColors.warning
+                                    : AppColors.error,
                                 size: 18,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  visibleErrorMessage,
-                                  style: const TextStyle(
-                                    color: AppColors.error,
+                                  isLockedOut
+                                      ? '${visibleErrorMessage ?? 'Too many attempts.'} Try again in ${_lockoutRemainingSeconds}s.'
+                                      : visibleErrorMessage!,
+                                  style: TextStyle(
+                                    color: isLockedOut
+                                        ? AppColors.warning
+                                        : AppColors.error,
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -463,7 +512,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ],
 
                       FilledButton(
-                        onPressed: _isSubmitting ? null : _submitForm,
+                        onPressed: (_isSubmitting || isLockedOut)
+                            ? null
+                            : _submitForm,
                         child: _isSubmitting
                             ? const SizedBox(
                                 width: 20,
@@ -474,7 +525,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                               )
                             : Text(
-                                _isSignUp
+                                isLockedOut
+                                    ? 'Locked (${_lockoutRemainingSeconds}s)'
+                                    : _isSignUp
                                     ? 'Create Account'
                                     : 'Sign In to Portal',
                               ),

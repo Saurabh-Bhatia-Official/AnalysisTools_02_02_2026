@@ -105,4 +105,34 @@ public interface JobRepository extends JpaRepository<Job, Long> {
 
         long countByCreatedByIdAndStatus(
                         Long adminId, JobStatus status);
+
+        @Query("select j from Job j where j.status in (com.careerportal.app.model.JobStatus.PUBLISHED, "
+                        + "com.careerportal.app.model.JobStatus.PAUSED) and j.expiresAt is not null "
+                        + "and j.expiresAt <= :now")
+        List<Job> findExpiredActiveJobs(@Param("now") LocalDateTime now);
+
+        long countByStatusAndModerationStatus(JobStatus status,
+                        JobModerationStatus moderationStatus);
+
+        long countByModerationStatus(JobModerationStatus moderationStatus);
+        long countByCreatedAtBetween(LocalDateTime from, LocalDateTime to);
+        long countByStatusAndCreatedAtBetween(JobStatus status, LocalDateTime from, LocalDateTime to);
+        long countByModerationStatusAndCreatedAtBetween(JobModerationStatus moderationStatus, LocalDateTime from, LocalDateTime to);
+
+        @Query("select count(j) from Job j where j.status = com.careerportal.app.model.JobStatus.PUBLISHED "
+                        + "and (j.moderationStatus = com.careerportal.app.model.JobModerationStatus.APPROVED or j.moderationStatus is null) "
+                        + "and (j.expiresAt is null or j.expiresAt > :now)")
+        long countActiveJobs(@Param("now") LocalDateTime now);
+
+        @Query("select count(distinct j.createdBy.id) from Job j")
+        long countDistinctRecruiters();
+
+        @Query("select count(distinct j.createdBy.id) from Job j where j.createdAt between :from and :to")
+        long countDistinctRecruitersBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+        @Query("select count(distinct lower(trim(j.companyName))) from Job j where j.companyName is not null and trim(j.companyName) <> ''")
+        long countDistinctCompanies();
+
+        @Query("select count(distinct lower(trim(j.companyName))) from Job j where j.companyName is not null and trim(j.companyName) <> '' and j.createdAt between :from and :to")
+        long countDistinctCompaniesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

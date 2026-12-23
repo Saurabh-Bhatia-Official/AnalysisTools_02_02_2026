@@ -4,6 +4,7 @@ import com.careerportal.app.model.Application;
 import com.careerportal.app.model.Job;
 import com.careerportal.app.model.Role;
 import com.careerportal.app.model.User;
+import com.careerportal.app.dto.JobResponse;
 import com.careerportal.app.repository.ApplicationRepository;
 import com.careerportal.app.repository.JobRepository;
 import com.careerportal.app.repository.SavedJobRepository;
@@ -43,6 +44,12 @@ class JobDiscoveryServiceTest {
         application.setJob(applied);
         when(applications.findByCandidateIdAndJobIdIn(9L, List.of(2L, 3L, 4L, 1L)))
                 .thenReturn(List.of(application));
+        when(matching.matchScore(strong, 9L, List.of("java", "spring"))).thenReturn(100);
+        when(matching.matchScore(weak, 9L, List.of("java", "spring"))).thenReturn(35);
+        when(matching.toCandidateJob(strong, 9L, List.of("java", "spring"), false, false, null))
+                .thenReturn(JobResponse.from(strong, List.of("java", "spring"), false, false, null));
+        when(matching.toCandidateJob(weak, 9L, List.of("java", "spring"), false, false, null))
+                .thenReturn(JobResponse.from(weak, List.of("java", "spring"), false, false, null));
 
         var result = new JobDiscoveryService(jobs, applications, savedJobs, users, matching)
                 .recommendations(candidate.getEmail(), null, 0, 20);

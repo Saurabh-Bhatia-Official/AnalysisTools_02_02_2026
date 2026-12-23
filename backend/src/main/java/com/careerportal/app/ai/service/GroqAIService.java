@@ -41,7 +41,7 @@ public class GroqAIService {
                 this.encryptionService = encryptionService;
                 this.userRepository = userRepository;
                 this.resumeParsingService = resumeParsingService;
-                this.restClient = RestClient.builder().build();
+                this.restClient = AIHttpClientFactory.create();
         }
 
         public AIAnalysisResponse analyzeResume(
@@ -251,24 +251,12 @@ public class GroqAIService {
 
                 } catch (RestClientResponseException exception) {
 
-                        System.err.println(
-                                        "Groq HTTP Status: "
-                                                        + exception.getStatusCode().value());
-
-                        System.err.println(
-                                        "Groq Error Details: "
-                                                        + exception.getResponseBodyAsString());
-
                         throw new ResponseStatusException(
                                         HttpStatus.BAD_GATEWAY,
                                         "Groq API returned HTTP "
                                                         + exception.getStatusCode().value());
 
                 } catch (Exception exception) {
-
-                        System.err.println(
-                                        "Groq Error Type: "
-                                                        + exception.getClass().getSimpleName());
 
                         throw new ResponseStatusException(
                                         HttpStatus.BAD_GATEWAY,

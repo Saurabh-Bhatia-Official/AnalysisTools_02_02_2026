@@ -30,4 +30,36 @@ class NotificationRepository {
   Future<void> delete(String id) async =>
       _api.delete(ApiEndpoints.notificationById(id));
   Future<void> clear() async => _api.delete(ApiEndpoints.notifications);
+
+  Future<Map<String, dynamic>> registerDevice({
+    required String token,
+    required String platform,
+  }) async {
+    final data = await _api.post(ApiEndpoints.notificationDevices, data: {
+      'token': token,
+      'platform': platform,
+    });
+    if (data is Map<String, dynamic>) return data;
+    throw const FormatException('Unexpected device registration response.');
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDevices() async {
+    final data = await _api.get(ApiEndpoints.notificationDevices);
+    if (data is! List) throw const FormatException('Unexpected registered devices response.');
+    return data.whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<void> unregisterDevice(String id) async =>
+      _api.delete(ApiEndpoints.notificationDevice(id));
+
+  Future<void> unregisterDeviceByToken(String token) async => _api.post(
+    ApiEndpoints.notificationDevicesUnregister,
+    data: {'token': token},
+  );
+
+  Future<Map<String, dynamic>> fetchDispatchStatus() async {
+    final data = await _api.get(ApiEndpoints.notificationDispatchStatus);
+    if (data is Map<String, dynamic>) return data;
+    throw const FormatException('Unexpected dispatch status response.');
+  }
 }

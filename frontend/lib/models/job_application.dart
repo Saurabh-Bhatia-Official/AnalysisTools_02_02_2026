@@ -7,12 +7,14 @@ class JobApplication {
     required this.status,
     required this.job,
     this.resumeId,
+    this.analysisId,
     this.appliedAt,
   });
 
   final String id;
   final String status;
   final String? resumeId;
+  final String? analysisId;
   final DateTime? appliedAt;
   final JobListing job;
 
@@ -26,6 +28,7 @@ class JobApplication {
       id: json['id']?.toString() ?? '',
       status: json['status']?.toString() ?? '',
       resumeId: json['resumeId']?.toString(),
+      analysisId: json['analysisId']?.toString(),
       appliedAt: json['appliedAt'] == null
           ? null
           : DateTime.tryParse(json['appliedAt'].toString()),
@@ -39,6 +42,7 @@ class JobApplication {
       status: status ?? this.status,
       job: job,
       resumeId: resumeId,
+      analysisId: analysisId,
       appliedAt: appliedAt,
     );
   }

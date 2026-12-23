@@ -16,6 +16,7 @@ import '../../resume_analysis/providers/analysis_provider.dart';
 import '../../resume_upload/providers/resume_provider.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../providers/dashboard_provider.dart';
+import 'admin_dashboard_screen.dart';
 
 /// Main dashboard for job discovery, resume analysis, and application tracking.
 class DashboardScreen extends ConsumerWidget {
@@ -25,6 +26,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final padding = Responsive.pagePadding(context);
     final auth = ref.watch(authProvider).value;
+    if (auth?.user?.role == 'ADMIN') return const AdminDashboardScreen();
     final statsAsync = ref.watch(dashboardStatsProvider);
     final profileAsync = ref.watch(profileProvider);
     final resumesAsync = ref.watch(resumesProvider);
@@ -205,12 +207,80 @@ class DashboardScreen extends ConsumerWidget {
                       SizedBox(
                         width: cardWidth,
                         child: MetricStatCard(
+                          label: 'Pending',
+                          value: '${stats.pendingApplications}',
+                          icon: Icons.hourglass_top_rounded,
+                          accentColor: AppColors.warning,
+                          subtitle: 'Awaiting review',
+                          onTap: () => context.go(AppRoutes.appliedJobs),
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: MetricStatCard(
+                          label: 'Shortlisted',
+                          value: '${stats.shortlistedApplications}',
+                          icon: Icons.star_outline_rounded,
+                          accentColor: AppColors.success,
+                          subtitle: 'Applications shortlisted',
+                          onTap: () => context.go(AppRoutes.appliedJobs),
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: MetricStatCard(
+                          label: 'Accepted',
+                          value: '${stats.acceptedApplications}',
+                          icon: Icons.check_circle_outline_rounded,
+                          accentColor: AppColors.success,
+                          subtitle: 'Offers accepted',
+                          onTap: () => context.go(AppRoutes.appliedJobs),
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: MetricStatCard(
+                          label: 'Rejected',
+                          value: '${stats.rejectedApplications}',
+                          icon: Icons.cancel_outlined,
+                          accentColor: AppColors.error,
+                          accentSurface: AppColors.errorSurface,
+                          subtitle: 'Not selected',
+                          onTap: () => context.go(AppRoutes.appliedJobs),
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: MetricStatCard(
+                          label: 'Withdrawn',
+                          value: '${stats.withdrawnApplications}',
+                          icon: Icons.undo_rounded,
+                          accentColor: AppColors.secondaryText,
+                          subtitle: 'Withdrawn by you',
+                          onTap: () => context.go(AppRoutes.appliedJobs),
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: MetricStatCard(
+                          label: 'AI Analyses',
+                          value: '${stats.totalAnalyses}',
+                          icon: Icons.auto_awesome_outlined,
+                          accentColor: AppColors.info,
+                          accentSurface: AppColors.infoSurface,
+                          subtitle: 'Completed scans',
+                          onTap: () => context.go(AppRoutes.analysis),
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: MetricStatCard(
                           label: 'Applied Jobs',
                           value: '${stats.appliedJobs}',
                           icon: Icons.fact_check_outlined,
                           accentColor: AppColors.info,
                           accentSurface: AppColors.infoSurface,
-                          subtitle: 'Active applications',
+                          subtitle: 'Total applications',
                           onTap: () => context.go(AppRoutes.appliedJobs),
                         ),
                       ),
@@ -243,6 +313,71 @@ class DashboardScreen extends ConsumerWidget {
                     ],
                   );
                 },
+              ),
+            ),
+            const SizedBox(height: 18),
+            statsAsync.when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+              data: (stats) => AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SectionHeader(
+                      title: 'Recent activity',
+                      subtitle: 'Applications, AI resume analyses, and saved jobs.',
+                    ),
+                    const SizedBox(height: 8),
+                    if (stats.recentActivity.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'No recent activity yet. Upload a resume, save a job, or apply to see updates here.',
+                        ),
+                      )
+                    else
+                      for (final activity in stats.recentActivity.take(8))
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(switch (activity.type) {
+                            'ANALYSIS' => Icons.auto_awesome_outlined,
+                            'SAVED_JOB' => Icons.bookmark_outline_rounded,
+                            _ => Icons.work_history_outlined,
+                          }),
+                          title: Text(
+                            activity.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            activity.occurredAt == null
+                                ? activity.detail
+                                : '${activity.detail} • ${Formatters.shortDate(activity.occurredAt!)}',
+                          ),
+                          trailing: activity.score == null
+                              ? const Icon(Icons.chevron_right_rounded, size: 18)
+                              : Text(
+                                  '${activity.score!.round()}%',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                          onTap: () {
+                            if (activity.type == 'APPLICATION' &&
+                                activity.entityId != null &&
+                                activity.entityId!.isNotEmpty) {
+                              context.push(
+                                AppRoutes.applicationHistory(activity.entityId!),
+                              );
+                            } else if (activity.type == 'ANALYSIS') {
+                              context.go(AppRoutes.analysisResults);
+                            } else if (activity.type == 'SAVED_JOB') {
+                              context.go(AppRoutes.savedJobs);
+                            }
+                          },
+                        ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 28),

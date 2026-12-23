@@ -116,6 +116,12 @@ class MyResumesScreen extends ConsumerWidget {
                                               .textTheme
                                               .bodySmall,
                                         ),
+                                        Text(
+                                          'Version ${doc.versionNumber}',
+                                          style: Theme.of(context).textTheme.bodySmall,
+                                        ),
+                                        if (doc.isDefault)
+                                          const StatusBadge(label: 'Default'),
                                         if (doc.latestAtsScore != null)
                                           StatusBadge(
                                             label:
@@ -133,6 +139,133 @@ class MyResumesScreen extends ConsumerWidget {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+                              if (!doc.isDefault)
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final error = await ref
+                                        .read(resumesProvider.notifier)
+                                        .setDefaultResume(doc.id);
+                                    if (context.mounted && error != null) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text(error)),
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.star_border_rounded, size: 16),
+                                  label: const Text('Set default'),
+                                ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  try {
+                                    final preview = await ref
+                                        .read(resumeRepositoryProvider)
+                                        .previewResumeText(doc.id);
+                                    if (!context.mounted) return;
+                                    final text = preview['text']?.toString() ?? '';
+                                    final truncated = preview['truncated'] == true;
+                                    final chars = preview['characterCount'] ?? text.length;
+                                    await showDialog<void>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: Text('Preview: ${doc.fileName}'),
+                                        content: SizedBox(
+                                          width: 640,
+                                          height: 420,
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Version ${preview['versionNumber'] ?? doc.versionNumber} • $chars characters'
+                                                '${truncated ? ' (truncated to 20,000)' : ''}',
+                                                style: Theme.of(ctx).textTheme.bodySmall,
+                                              ),
+                                              const SizedBox(height: 10),
+                                              Expanded(
+                                                child: SingleChildScrollView(
+                                                  child: SelectableText(
+                                                    text.isEmpty
+                                                        ? 'No extractable text found in this document.'
+                                                        : text,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(ctx).pop(),
+                                            child: const Text('Close'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  } on ApiException catch (error) {
+                                    if (context.mounted) {
+                                      messenger.showSnackBar(
+                                        SnackBar(content: Text(error.message)),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: const Icon(Icons.visibility_outlined, size: 16),
+                                label: const Text('Preview'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  final controller = TextEditingController(
+                                    text: 'Pinned v${doc.versionNumber}',
+                                  );
+                                  final label = await showDialog<String>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text('Pin resume version'),
+                                      content: TextField(
+                                        controller: controller,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Pin label',
+                                          hintText: 'e.g. Sent to Acme Corp',
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.of(ctx).pop(),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(controller.text.trim()),
+                                          child: const Text('Pin'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  controller.dispose();
+                                  if (label == null) return;
+                                  try {
+                                    await ref
+                                        .read(resumeRepositoryProvider)
+                                        .pinResumeVersion(doc.id, label: label);
+                                    if (context.mounted) {
+                                      messenger.showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Resume version pinned (immutable).'),
+                                        ),
+                                      );
+                                    }
+                                  } on ApiException catch (error) {
+                                    if (context.mounted) {
+                                      messenger.showSnackBar(
+                                        SnackBar(content: Text(error.message)),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: const Icon(Icons.push_pin_outlined, size: 16),
+                                label: const Text('Pin'),
+                              ),
                               OutlinedButton.icon(
                                 onPressed: () async {
                                   final messenger = ScaffoldMessenger.of(

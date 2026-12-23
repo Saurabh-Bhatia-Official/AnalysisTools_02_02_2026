@@ -12,6 +12,8 @@ import com.careerportal.app.security.JwtService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -33,6 +35,8 @@ public class AuthService {
     private final UserDetailsService userDetailsService;
     private final JwtService jwtService;
     private final AccountRecoveryService accountRecoveryService;
+    private final LoginSessionService loginSessionService;
+    private final LoginAttemptService loginAttemptService;
 
     @Value("${app.admin.invitation-code:}")
     private String adminInvitationCode;
@@ -43,7 +47,9 @@ public class AuthService {
             AuthenticationManager authenticationManager,
             UserDetailsService userDetailsService,
             JwtService jwtService,
-            AccountRecoveryService accountRecoveryService) {
+            AccountRecoveryService accountRecoveryService,
+            LoginSessionService loginSessionService,
+            LoginAttemptService loginAttemptService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -51,6 +57,8 @@ public class AuthService {
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
         this.accountRecoveryService = accountRecoveryService;
+        this.loginSessionService = loginSessionService;
+        this.loginAttemptService = loginAttemptService;
     }
 
     @Transactional
@@ -109,12 +117,22 @@ public class AuthService {
 
         String email = request.getEmail().trim().toLowerCase();
 
+        loginAttemptService.ensureAllowed(email);
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             email,
                             request.getPassword()));
+        } catch (LockedException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many failed sign-in attempts. Try again after the temporary lockout.");
+        } catch (DisabledException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account has been suspended.");
         } catch (AuthenticationException exception) {
+            loginAttemptService.failed(email);
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Invalid email or password");
@@ -131,14 +149,17 @@ public class AuthService {
                     "Verify your email address before signing in.");
         }
 
+        loginAttemptService.succeeded(email);
+
         UserDetails userDetails =
                 userDetailsService.loadUserByUsername(email);
 
-        String token = jwtService.generateToken(userDetails, user.getTokenVersion());
+        LoginSessionService.Tokens tokens = loginSessionService.start(user);
 
         return new AuthResponse(
                 "Login successful",
-                token,
+                tokens.accessToken(),
+                tokens.refreshToken(),
                 user.getId(),
                 user.getName(),
                 user.getEmail(),

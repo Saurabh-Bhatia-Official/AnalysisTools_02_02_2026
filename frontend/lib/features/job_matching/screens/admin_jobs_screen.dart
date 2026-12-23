@@ -57,6 +57,8 @@ class AdminJobsScreen extends ConsumerWidget {
                     _changeStatus(context, ref, items[index], publish: true),
                 onClose: () =>
                     _changeStatus(context, ref, items[index], publish: false),
+                onPause: () => _setStatus(context, ref, items[index], 'PAUSED'),
+                onResume: () => _setStatus(context, ref, items[index], 'PUBLISHED'),
               ),
             ),
           );
@@ -156,6 +158,23 @@ class AdminJobsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _setStatus(
+    BuildContext context,
+    WidgetRef ref,
+    JobListing job,
+    String status,
+  ) async {
+    try {
+      await ref.read(jobRepositoryProvider).setJobStatus(job.id, status);
+      ref.invalidate(adminJobsProvider);
+      if (context.mounted) _showMessage(context, status == 'PAUSED' ? 'Job paused.' : 'Job resumed.');
+    } on ApiException catch (error) {
+      if (context.mounted) _showMessage(context, error.message);
+    } on FormatException catch (error) {
+      if (context.mounted) _showMessage(context, error.message);
+    }
+  }
+
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -169,6 +188,8 @@ class _JobAdminCard extends StatelessWidget {
     required this.onDelete,
     required this.onPublish,
     required this.onClose,
+    required this.onPause,
+    required this.onResume,
   });
 
   final JobListing job;
@@ -176,6 +197,8 @@ class _JobAdminCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onPublish;
   final VoidCallback onClose;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +235,18 @@ class _JobAdminCard extends StatelessWidget {
                     label: const Text('Publish'),
                   ),
                 if (status == 'PUBLISHED')
+                  TextButton.icon(
+                    onPressed: onPause,
+                    icon: const Icon(Icons.pause_circle_outline),
+                    label: const Text('Pause'),
+                  ),
+                if (status == 'PAUSED')
+                  FilledButton.tonalIcon(
+                    onPressed: onResume,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Resume'),
+                  ),
+                if (status == 'PUBLISHED' || status == 'PAUSED')
                   FilledButton.tonalIcon(
                     onPressed: onClose,
                     icon: const Icon(Icons.close),

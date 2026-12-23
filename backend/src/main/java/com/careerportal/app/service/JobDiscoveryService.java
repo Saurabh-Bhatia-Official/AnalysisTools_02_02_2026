@@ -60,14 +60,11 @@ public class JobDiscoveryService {
         List<JobRecommendationResponse> ranked = available.stream()
                 .filter(job -> !excluded.contains(job.getId()))
                 .map(job -> {
-                    List<String> required = JobResponse.parseSkills(job.getRequiredSkills());
-                    List<String> matched = required.stream()
-                            .filter(skill -> skillSet.contains(normalize(skill))).toList();
-                    int score = percent(matched.size(), required.size());
-                    String reason = "Matches " + matched.size() + " of "
-                            + required.size() + " required skills";
+                    int score = jobMatchService.matchScore(job, candidate.getId(), candidateSkills);
+                    String reason = "Profile compatibility score: " + score + "%";
                     return new JobRecommendationResponse(
-                            JobResponse.from(job, candidateSkills, false, false, null), score, reason);
+                            jobMatchService.toCandidateJob(job, candidate.getId(), candidateSkills,
+                                    false, false, null), score, reason);
                 })
                 .filter(response -> response.relevanceScore() > 0)
                 .sorted(recommendationOrder())
@@ -110,7 +107,8 @@ public class JobDiscoveryService {
                                 Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(item -> item.job.getId(), Comparator.reverseOrder()))
                 .map(item -> new JobRecommendationResponse(
-                        JobResponse.from(item.job, item.candidateSkills, false, false, null),
+                        jobMatchService.toCandidateJob(item.job, candidate.getId(),
+                                item.candidateSkills, false, false, null),
                         item.score,
                         item.sharedSkillCount > 0
                                 ? "Shares " + item.sharedSkillCount + " skill(s) with this job"
@@ -148,8 +146,9 @@ public class JobDiscoveryService {
             if (job == null || !job.isAvailableAt(now)) continue;
             Application application = applied.get(job.getId());
             items.add(new TrendingJobResponse(
-                    JobResponse.from(job, candidateSkills, saved.contains(job.getId()),
-                            application != null, application == null ? null : application.getStatus()),
+                    jobMatchService.toCandidateJob(job, candidate.getId(), candidateSkills,
+                            saved.contains(job.getId()), application != null,
+                            application == null ? null : application.getStatus()),
                     projection.getApplicationCount(), period));
         }
         return new PagedResponse<>(items, result.getNumber(), result.getSize(),

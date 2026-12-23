@@ -165,8 +165,14 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    // A stateless JWT cannot be revoked here; clear local credentials only.
-    await _storage.clearSession();
+    final token = await _storage.getToken();
+    try {
+      if (token != null && token.isNotEmpty) {
+        await _api.post(ApiEndpoints.logout, authToken: token);
+      }
+    } finally {
+      await _storage.clearSession();
+    }
   }
 
   Future<bool> checkHealth() async {

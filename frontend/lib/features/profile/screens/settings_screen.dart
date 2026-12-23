@@ -11,6 +11,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../repositories/repositories_provider.dart';
 import '../../authentication/providers/auth_provider.dart';
+import '../providers/platform_extensions_provider.dart';
 import '../providers/profile_provider.dart';
 
 /// Portal settings screen for configuring API endpoint, connectivity test, and preferences.
@@ -97,8 +98,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final padding = Responsive.pagePadding(context);
-    final settings = ref.watch(appSettingsProvider);
     final auth = ref.watch(authProvider).value;
+    final isAuthenticated = auth?.isAuthenticated == true;
+    final prefsAsync = ref.watch(userPreferencesProvider);
+    final prefs = prefsAsync.value;
+    final dispatchAsync = ref.watch(notificationDispatchStatusProvider);
+
+    Future<void> updatePrefs(dynamic next) async {
+      if (!isAuthenticated) return;
+      try {
+        await ref.read(userPreferencesProvider.notifier).save(next);
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save preferences: $error')),
+          );
+        }
+      }
+    }
 
     return SingleChildScrollView(
       padding: padding,
@@ -224,10 +241,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Notification Preferences',
+                      'Privacy & Notification Preferences',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isAuthenticated
+                          ? 'Synced with your Career Portal account on the server.'
+                          : 'Sign in to persist privacy and notification preferences to your account.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 10),
+                    if (prefsAsync.isLoading && isAuthenticated)
+                      const LinearProgressIndicator(),
+                    if (prefsAsync.hasError && isAuthenticated)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          'Unable to load saved preferences: ${prefsAsync.error}',
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Public Candidate Profile'),
+                      subtitle: const Text(
+                        'Allow employers to discover your profile details.',
+                      ),
+                      value: prefs?.profilePublic ?? true,
+                      onChanged: isAuthenticated && prefs != null
+                          ? (val) => updatePrefs(prefs.copyWith(profilePublic: val))
+                          : null,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Allow Endorsements'),
+                      subtitle: const Text(
+                        'Let peers and recruiters submit skill endorsements for you.',
+                      ),
+                      value: prefs?.allowEndorsements ?? true,
+                      onChanged: isAuthenticated && prefs != null
+                          ? (val) => updatePrefs(prefs.copyWith(allowEndorsements: val))
+                          : null,
+                    ),
+                    const Divider(),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       activeThumbColor: AppColors.primaryGreen,
@@ -235,10 +295,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: const Text(
                         'Receive notifications when AI ATS evaluations complete.',
                       ),
-                      value: settings.emailAlerts,
-                      onChanged: (val) => ref
-                          .read(appSettingsProvider.notifier)
-                          .setEmailAlerts(val),
+                      value: prefs?.emailAlerts ?? true,
+                      onChanged: isAuthenticated && prefs != null
+                          ? (val) => updatePrefs(prefs.copyWith(emailAlerts: val))
+                          : null,
                     ),
                     const Divider(),
                     SwitchListTile(
@@ -248,10 +308,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: const Text(
                         'Get alerted when high-compatibility roles are posted.',
                       ),
-                      value: settings.jobMatchAlerts,
-                      onChanged: (val) => ref
-                          .read(appSettingsProvider.notifier)
-                          .setJobMatchAlerts(val),
+                      value: prefs?.jobMatchAlerts ?? true,
+                      onChanged: isAuthenticated && prefs != null
+                          ? (val) => updatePrefs(prefs.copyWith(jobMatchAlerts: val))
+                          : null,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primaryGreen,
+                      title: const Text('Push Notifications Enabled'),
+                      subtitle: const Text(
+                        'Deliver alerts to your registered Firebase push devices.',
+                      ),
+                      value: prefs?.pushEnabled ?? true,
+                      onChanged: isAuthenticated && prefs != null
+                          ? (val) => updatePrefs(prefs.copyWith(pushEnabled: val))
+                          : null,
                     ),
                     const Divider(),
                     SwitchListTile(
@@ -261,11 +334,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: const Text(
                         'Receive a weekly summary of ATS trends and applications.',
                       ),
-                      value: settings.weeklyDigest,
-                      onChanged: (val) => ref
-                          .read(appSettingsProvider.notifier)
-                          .setWeeklyDigest(val),
+                      value: prefs?.weeklyDigest ?? false,
+                      onChanged: isAuthenticated && prefs != null
+                          ? (val) => updatePrefs(prefs.copyWith(weeklyDigest: val))
+                          : null,
                     ),
+                    if (isAuthenticated) ...[
+                      const Divider(),
+                      const SizedBox(height: 6),
+                      dispatchAsync.when(
+                        loading: () => const Text('Checking notification dispatch configuration...'),
+                        error: (_, _) => const Text('Could not check email/push dispatch status.'),
+                        data: (status) => Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          children: [
+                            Chip(
+                              avatar: Icon(
+                                status['emailConfigured'] == true
+                                    ? Icons.check_circle_outline
+                                    : Icons.info_outline,
+                                size: 16,
+                              ),
+                              label: Text(
+                                status['emailConfigured'] == true
+                                    ? 'SMTP email configured'
+                                    : 'SMTP email not configured',
+                              ),
+                            ),
+                            Chip(
+                              avatar: Icon(
+                                status['pushConfigured'] == true
+                                    ? Icons.check_circle_outline
+                                    : Icons.info_outline,
+                                size: 16,
+                              ),
+                              label: Text(
+                                status['pushConfigured'] == true
+                                    ? 'Firebase push configured'
+                                    : 'Firebase push not configured',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -14,4 +14,9 @@ public interface AIResumeAnalysisRepository
 
     Optional<AIResumeAnalysisRecord> findByIdAndUser_Id(
             Long id, Long userId);
+
+    boolean existsByResumeIdAndUser_Id(Long resumeId, Long userId);
+    long countByUser_Id(Long userId);
+    long countByAnalyzedAtBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
+    List<AIResumeAnalysisRecord> findTop5ByUser_IdOrderByAnalyzedAtDesc(Long userId);
 }

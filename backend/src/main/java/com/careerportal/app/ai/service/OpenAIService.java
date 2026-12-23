@@ -41,7 +41,7 @@ public class OpenAIService {
                 this.encryptionService = encryptionService;
                 this.userRepository = userRepository;
                 this.resumeParsingService = resumeParsingService;
-                this.restClient = RestClient.builder().build();
+                this.restClient = AIHttpClientFactory.create();
         }
 
         public AIAnalysisResponse analyzeResume(
@@ -266,21 +266,11 @@ public class OpenAIService {
 
                 } catch (RestClientResponseException exception) {
 
-                        System.err.println("OpenAI HTTP Status: "
-                                        + exception.getStatusCode().value());
-
-                        System.err.println("OpenAI Error Details: "
-                                        + exception.getResponseBodyAsString());
-
                         throw new ResponseStatusException(
                                         HttpStatus.BAD_GATEWAY,
                                         "OpenAI API returned HTTP "
                                                         + exception.getStatusCode().value());
                 } catch (Exception exception) {
-
-                        System.err.println(
-                                        "OpenAI Error Type: "
-                                                        + exception.getClass().getSimpleName());
 
                         throw new ResponseStatusException(
                                         HttpStatus.BAD_GATEWAY,

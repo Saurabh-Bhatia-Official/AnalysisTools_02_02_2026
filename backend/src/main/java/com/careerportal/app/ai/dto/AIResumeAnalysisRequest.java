@@ -10,7 +10,6 @@ public class AIResumeAnalysisRequest {
     @NotBlank
     private String provider;
 
-    @NotNull
     private Long apiKeyId;
 
     @NotBlank
@@ -18,6 +17,9 @@ public class AIResumeAnalysisRequest {
 
     @NotNull
     private Long resumeId;
+
+    @jakarta.validation.constraints.Positive
+    private Long jobId;
 
     @NotBlank
     private String analysisType;
@@ -56,6 +58,8 @@ public class AIResumeAnalysisRequest {
     public void setResumeId(Long resumeId) {
         this.resumeId = resumeId;
     }
+    public Long getJobId() { return jobId; }
+    public void setJobId(Long jobId) { this.jobId = jobId; }
 
     public String getAnalysisType() {
         return analysisType;

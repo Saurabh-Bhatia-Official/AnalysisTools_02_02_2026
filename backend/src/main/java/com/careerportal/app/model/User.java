@@ -40,6 +40,12 @@ public class User {
     @Column(name = "token_version", nullable = false, columnDefinition = "integer default 0")
     private int tokenVersion;
 
+    @Column(name = "failed_login_attempts", nullable = false, columnDefinition = "integer default 0")
+    private int failedLoginAttempts;
+
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
     public User() {
     }
 
@@ -118,5 +124,13 @@ public class User {
 
     public void setTokenVersion(int tokenVersion) {
         this.tokenVersion = tokenVersion;
+    }
+
+    public int getFailedLoginAttempts() { return failedLoginAttempts; }
+    public void setFailedLoginAttempts(int value) { this.failedLoginAttempts = Math.max(0, value); }
+    public LocalDateTime getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(LocalDateTime lockedUntil) { this.lockedUntil = lockedUntil; }
+    public boolean isLoginLocked(LocalDateTime now) {
+        return lockedUntil != null && lockedUntil.isAfter(now);
     }
 }

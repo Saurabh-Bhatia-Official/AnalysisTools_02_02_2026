@@ -45,6 +45,7 @@ public class ApplicationController {
                 Application application = applicationService.applyForJob(
                                         jobId,
                                         request == null ? null : request.resumeId(),
+                                        request == null ? null : request.analysisId(),
                                         authentication.getName());
 
                 return ResponseEntity

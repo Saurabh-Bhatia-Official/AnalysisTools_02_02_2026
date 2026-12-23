@@ -3,6 +3,8 @@ package com.careerportal.app.controller;
 
 import com.careerportal.app.dto.ResumeParsedData;
 import com.careerportal.app.dto.ResumeResponse;
+import com.careerportal.app.dto.ResumeTextPreviewResponse;
+import com.careerportal.app.dto.ResumeVersionPinResponse;
 import com.careerportal.app.model.Resume;
 import com.careerportal.app.model.User;
 import com.careerportal.app.repository.UserRepository;
@@ -23,6 +25,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -104,12 +107,82 @@ public class ResumeController {
                                     .toString())
                     .body(resource);
 
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", e.getReason() == null ? "Resume not found or unavailable." : e.getReason()));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message",
                             "Resume not found or unavailable."));
         }
     }
+
+    @PatchMapping("/{resumeId}/default")
+    public ResponseEntity<ResumeResponse> setDefaultResume(
+            @PathVariable Long resumeId, Authentication authentication) {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.ok(ResumeResponse.from(
+                resumeService.setDefaultResume(resumeId, user.getId())));
+    }
+
+    @GetMapping("/default")
+    public ResponseEntity<ResumeResponse> getDefaultResume(Authentication authentication) {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.ok(ResumeResponse.from(
+                resumeService.getDefaultResume(user.getId())));
+    }
+
+    @PutMapping("/default")
+    public ResponseEntity<ResumeResponse> updateDefaultResume(
+            @jakarta.validation.Valid @RequestBody DefaultResumeRequest request,
+            Authentication authentication) {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.ok(ResumeResponse.from(
+                resumeService.setDefaultResume(request.resumeId(), user.getId())));
+    }
+
+    @GetMapping("/{resumeId}/preview")
+    public ResponseEntity<ResumeTextPreviewResponse> previewResumeText(
+            @PathVariable Long resumeId,
+            Authentication authentication) throws IOException {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.ok(resumeService.getTextPreview(resumeId, user.getId()));
+    }
+
+    @GetMapping("/{resumeId}/versions")
+    public ResponseEntity<List<ResumeResponse>> getResumeVersions(
+            @PathVariable Long resumeId,
+            Authentication authentication) {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.ok(resumeService.listVersions(resumeId, user.getId()).stream()
+                .map(ResumeResponse::from)
+                .toList());
+    }
+
+    @PostMapping("/{resumeId}/pin")
+    public ResponseEntity<ResumeVersionPinResponse> pinResumeVersion(
+            @PathVariable Long resumeId,
+            @RequestBody(required = false) PinResumeRequest request,
+            Authentication authentication) {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resumeService.pinVersion(
+                        resumeId, user.getId(), request == null ? null : request.label()));
+    }
+
+    @GetMapping("/pins")
+    public ResponseEntity<List<ResumeVersionPinResponse>> listPinnedVersions(
+            Authentication authentication) {
+        User user = getLoggedInUser(authentication);
+        return ResponseEntity.ok(resumeService.listPins(user.getId()));
+    }
+
+    public record DefaultResumeRequest(
+            @jakarta.validation.constraints.NotNull
+            @jakarta.validation.constraints.Positive Long resumeId) { }
+
+    public record PinResumeRequest(
+            @jakarta.validation.constraints.Size(max = 120) String label) { }
 
     @DeleteMapping("/{resumeId}")
     public ResponseEntity<?> deleteResume(
@@ -129,6 +202,9 @@ public class ResumeController {
                     .body(Map.of("message",
                             "Unable to delete resume file."));
 
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", e.getReason() == null ? "Resume could not be deleted." : e.getReason()));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message", e.getMessage()));
@@ -151,6 +227,10 @@ public class ResumeController {
 
             return ResponseEntity.ok(response);
 
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message",
+                            e.getReason() == null ? "Unable to load resume history." : e.getReason()));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message", e.getMessage()));
@@ -175,6 +255,10 @@ public class ResumeController {
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("message", "File replacement failed."));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message",
+                            e.getReason() == null ? "Resume could not be replaced." : e.getReason()));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message", e.getMessage()));
@@ -206,6 +290,10 @@ public class ResumeController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("message", "Resume parsing failed."));
 
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message",
+                            e.getReason() == null ? "Resume could not be parsed." : e.getReason()));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message", e.getMessage()));

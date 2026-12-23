@@ -23,7 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AIAnalysisController {
 
     private static final Pattern PROVIDER_FAILURE_REASON = Pattern.compile(
-            "^(Gemini|OpenAI|Claude|Groq) API returned HTTP (\\d{3})$",
+            "^(Gemini|OpenAI|Claude|Groq|Ollama) API returned HTTP (\\d{3})$",
             Pattern.CASE_INSENSITIVE);
 
     private final AIAnalysisHistoryService analysisHistoryService;
@@ -55,7 +55,8 @@ public class AIAnalysisController {
         }
 
         int providerStatusCode = Integer.parseInt(match.group(2));
-        boolean retryable = providerStatusCode == 429 || providerStatusCode == 503;
+        boolean retryable = providerStatusCode == 429 || providerStatusCode == 500
+                || providerStatusCode == 502 || providerStatusCode == 503;
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(new AIProviderErrorResponse(
                         match.group(1),

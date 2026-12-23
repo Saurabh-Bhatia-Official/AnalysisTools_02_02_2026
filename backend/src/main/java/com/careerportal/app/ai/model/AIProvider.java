@@ -5,5 +5,6 @@ public enum AIProvider {
     OPENAI,
     GEMINI,
     ANTHROPIC,
-    META_LLAMA
+    META_LLAMA,
+    OLLAMA
 }

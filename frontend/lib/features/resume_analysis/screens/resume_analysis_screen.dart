@@ -64,22 +64,25 @@ class _ResumeAnalysisScreenState extends ConsumerState<ResumeAnalysisScreen> {
     final effectiveKeyId = selectedKey?.id;
     final hasRunConfiguration =
         effectiveResumeId != null &&
-        effectiveKeyId != null &&
+        (_selectedProvider == AIProvider.ollama || effectiveKeyId != null) &&
         _modelId.trim().isNotEmpty;
     void runAnalysis() {
       final resumeId = effectiveResumeId;
       final apiKeyId = effectiveKeyId;
       final model = _modelId.trim();
-      if (resumeId == null || apiKeyId == null || model.isEmpty) return;
+      if (resumeId == null ||
+          (_selectedProvider != AIProvider.ollama && apiKeyId == null) ||
+          model.isEmpty) return;
       ref
           .read(analysisProvider.notifier)
           .analyzeResume(
             resumeId,
             options: ResumeAnalysisOptions(
               provider: _selectedProvider,
-              apiKeyId: apiKeyId,
+              apiKeyId: _selectedProvider == AIProvider.ollama ? null : apiKeyId,
               model: model,
               jobDescription: targetJob?.description,
+              jobId: targetJob?.id,
             ),
           );
     }
@@ -200,10 +203,12 @@ class _ResumeAnalysisScreenState extends ConsumerState<ResumeAnalysisScreen> {
                   runSpacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    if (_selectedProvider != AIProvider.ollama)
                     SizedBox(
                       width: 236,
                       child: DropdownButtonFormField<AIProvider>(
                         initialValue: _selectedProvider,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'AI provider',
                           isDense: true,
@@ -212,7 +217,10 @@ class _ResumeAnalysisScreenState extends ConsumerState<ResumeAnalysisScreen> {
                           for (final provider in AIProvider.values)
                             DropdownMenuItem(
                               value: provider,
-                              child: Text(provider.displayName),
+                              child: Text(
+                                provider.displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: (provider) {
@@ -256,6 +264,7 @@ class _ResumeAnalysisScreenState extends ConsumerState<ResumeAnalysisScreen> {
                         ),
                       ),
                     ),
+                    if (_selectedProvider != AIProvider.ollama)
                     OutlinedButton.icon(
                       onPressed: () => context.go(AppRoutes.aiProviderKeys),
                       icon: const Icon(Icons.key_outlined, size: 18),
@@ -278,7 +287,15 @@ class _ResumeAnalysisScreenState extends ConsumerState<ResumeAnalysisScreen> {
                     setState(() => _modelId = value);
                   },
                 ),
-                if (keysAsync.hasValue && providerKeys.isEmpty)
+                if (_selectedProvider == AIProvider.ollama)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Ollama runs through the server configured local model. Enter an installed model name.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (_selectedProvider != AIProvider.ollama && keysAsync.hasValue && providerKeys.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(

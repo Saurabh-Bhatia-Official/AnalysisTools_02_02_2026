@@ -77,6 +77,7 @@ public class SecurityConfig {
                     .password(user.getPassword())
                     .roles(user.getRole().name())
                     .disabled(!user.isActive())
+                    .accountLocked(user.isLoginLocked(java.time.LocalDateTime.now()))
                     .build();
         };
     }
@@ -138,7 +139,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            LoginRateLimitFilter loginRateLimitFilter) throws Exception {
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -154,6 +156,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/register",
                                 "/api/auth/login",
+                                "/api/auth/refresh",
                                 "/api/auth/verify-email",
                                 "/api/auth/resend-verification-otp",
                                 "/api/auth/forgot-password",
@@ -178,6 +181,9 @@ public class SecurityConfig {
                                         HttpStatus.FORBIDDEN,
                                         "Access is forbidden.")))
 
+                .addFilterBefore(
+                        loginRateLimitFilter,
+                        UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class);

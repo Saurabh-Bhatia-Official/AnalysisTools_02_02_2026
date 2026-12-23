@@ -386,7 +386,7 @@ class _APIKeyFormDialogState extends State<_APIKeyFormDialog> {
                     initialValue: _provider,
                     decoration: const InputDecoration(labelText: 'Provider'),
                     items: [
-                      for (final provider in AIProvider.values)
+                for (final provider in AIProvider.values.where((provider) => provider != AIProvider.ollama))
                         DropdownMenuItem(
                           value: provider,
                           child: Text(provider.displayName),

@@ -14,6 +14,9 @@ import com.careerportal.app.repository.ApplicationStatusHistoryRepository;
 import com.careerportal.app.repository.JobRepository;
 import com.careerportal.app.repository.ResumeRepository;
 import com.careerportal.app.repository.UserRepository;
+import com.careerportal.app.ai.repository.AIResumeAnalysisRepository;
+import com.careerportal.app.ai.model.AIResumeAnalysisRecord;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,7 @@ public class ApplicationService {
     private final ResumeRepository resumeRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final AIResumeAnalysisRepository analysisRepository;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
@@ -38,17 +42,24 @@ public class ApplicationService {
             JobRepository jobRepository,
             ResumeRepository resumeRepository,
             UserRepository userRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            AIResumeAnalysisRepository analysisRepository) {
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
         this.jobRepository = jobRepository;
         this.resumeRepository = resumeRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.analysisRepository = analysisRepository;
     }
 
     @Transactional
     public Application applyForJob(Long jobId, Long resumeId, String email) {
+        return applyForJob(jobId, resumeId, null, email);
+    }
+
+    @Transactional
+    public Application applyForJob(Long jobId, Long resumeId, Long analysisId, String email) {
         User candidate = getCandidate(email);
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -64,12 +75,33 @@ public class ApplicationService {
         }
 
         Resume resume = selectResume(candidate.getId(), resumeId);
+        AIResumeAnalysisRecord analysis = null;
+        if (analysisId != null) {
+            analysis = analysisRepository.findByIdAndUser_Id(analysisId, candidate.getId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Resume analysis not found."));
+            if (!resume.getId().equals(analysis.getResumeId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The selected analysis does not belong to the selected resume version.");
+            }
+            if (analysis.getJobId() != null && !jobId.equals(analysis.getJobId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The selected analysis was created for a different job.");
+            }
+        }
         Application application = new Application();
         application.setCandidate(candidate);
         application.setJob(job);
         application.setResumeId(resume.getId());
+        application.setAnalysisId(analysis == null ? null : analysis.getId());
         application.setStatus(ApplicationStatus.APPLIED);
-        Application saved = applicationRepository.save(application);
+        Application saved;
+        try {
+            saved = applicationRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You have already applied for this job.");
+        }
         recordStatusChange(saved, null, ApplicationStatus.APPLIED, candidate);
         return saved;
     }
@@ -214,9 +246,9 @@ public class ApplicationService {
                             HttpStatus.NOT_FOUND, "Resume not found."));
         }
 
-        return resumeRepository.findByUserIdOrderByUploadedAtDesc(candidateId)
-                .stream()
-                .findFirst()
+        return resumeRepository.findFirstByUserIdAndDefaultResumeTrueOrderByUploadedAtDesc(candidateId)
+                .or(() -> resumeRepository.findByUserIdOrderByUploadedAtDesc(candidateId)
+                        .stream().findFirst())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Upload a resume before applying for a job."));

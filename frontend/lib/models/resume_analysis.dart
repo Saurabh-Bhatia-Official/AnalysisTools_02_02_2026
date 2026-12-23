@@ -53,6 +53,7 @@ class ResumeAnalysis {
   const ResumeAnalysis({
     required this.id,
     required this.resumeId,
+    this.jobId,
     required this.resumeFileName,
     required this.analyzedAt,
     required this.overallAtsScore,
@@ -75,6 +76,7 @@ class ResumeAnalysis {
 
   final String id;
   final String resumeId;
+  final String? jobId;
   final String resumeFileName;
   final DateTime analyzedAt;
   final double overallAtsScore;
@@ -109,6 +111,7 @@ class ResumeAnalysis {
     return ResumeAnalysis(
       id: values['id']?.toString() ?? '',
       resumeId: values['resumeId']?.toString() ?? '',
+      jobId: values['jobId']?.toString(),
       resumeFileName: values['resumeFileName']?.toString() ?? '',
       analyzedAt:
           DateTime.tryParse(

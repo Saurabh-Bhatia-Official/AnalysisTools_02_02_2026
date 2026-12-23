@@ -10,9 +10,24 @@ import 'interview_repository.dart';
 import 'job_repository.dart';
 import 'job_alert_repository.dart';
 import 'notification_repository.dart';
+import 'platform_extensions_repository.dart';
+import '../core/services/push_registration_service.dart';
 import 'profile_repository.dart';
 import 'progress_repository.dart';
 import 'resume_repository.dart';
+
+/// Emits an incrementing event when the API client detects an expired session.
+class SessionExpirationNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void notifyExpired() => state = state + 1;
+}
+
+final sessionExpirationProvider =
+    NotifierProvider<SessionExpirationNotifier, int>(
+      SessionExpirationNotifier.new,
+    );
 
 /// Overridden in [main] with initialized preference and secure token storage.
 final storageServiceProvider = Provider<StorageService>(
@@ -20,7 +35,11 @@ final storageServiceProvider = Provider<StorageService>(
 );
 
 final apiClientProvider = Provider<ApiClient>(
-  (ref) => ApiClient(storageService: ref.watch(storageServiceProvider)),
+  (ref) => ApiClient(
+    storageService: ref.watch(storageServiceProvider),
+    onSessionExpired: () =>
+        ref.read(sessionExpirationProvider.notifier).notifyExpired(),
+  ),
 );
 
 final authRepositoryProvider = Provider<AuthRepository>(
@@ -54,6 +73,10 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => NotificationRepository(ref.watch(apiClientProvider)),
 );
 
+final pushRegistrationServiceProvider = Provider<PushRegistrationService>(
+  (ref) => PushRegistrationService(ref.watch(notificationRepositoryProvider)),
+);
+
 final jobAlertRepositoryProvider = Provider<JobAlertRepository>(
   (ref) => JobAlertRepository(ref.watch(apiClientProvider)),
 );
@@ -69,3 +92,8 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 final progressRepositoryProvider = Provider<ProgressRepository>(
   (ref) => ProgressRepository(ref.watch(apiClientProvider)),
 );
+
+final platformExtensionsRepositoryProvider =
+    Provider<PlatformExtensionsRepository>(
+      (ref) => PlatformExtensionsRepository(ref.watch(apiClientProvider)),
+    );

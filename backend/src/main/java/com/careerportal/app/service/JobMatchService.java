@@ -9,6 +9,10 @@ import com.careerportal.app.model.Job;
 import com.careerportal.app.model.Resume;
 import com.careerportal.app.repository.SavedJobRepository;
 import com.careerportal.app.repository.ResumeRepository;
+import com.careerportal.app.repository.CandidateProfileDetailsRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.careerportal.app.dto.CandidateProfileData;
+import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,14 +27,23 @@ public class JobMatchService {
     private final ResumeRepository resumeRepository;
     private final SavedJobRepository savedJobRepository;
     private final ResumeParsingService resumeParsingService;
+    private final CandidateProfileDetailsRepository profileRepository;
+    private final ObjectMapper objectMapper;
+    private final JobCompatibilityScorer compatibilityScorer;
 
     public JobMatchService(
             ResumeRepository resumeRepository,
             SavedJobRepository savedJobRepository,
-            ResumeParsingService resumeParsingService) {
+            ResumeParsingService resumeParsingService,
+            CandidateProfileDetailsRepository profileRepository,
+            ObjectMapper objectMapper,
+            JobCompatibilityScorer compatibilityScorer) {
         this.resumeRepository = resumeRepository;
         this.savedJobRepository = savedJobRepository;
         this.resumeParsingService = resumeParsingService;
+        this.profileRepository = profileRepository;
+        this.objectMapper = objectMapper;
+        this.compatibilityScorer = compatibilityScorer;
     }
 
     public List<String> skillsForCandidate(Long candidateId, Long resumeId)
@@ -50,7 +63,9 @@ public class JobMatchService {
                             HttpStatus.NOT_FOUND, "Resume not found."));
         }
 
-        return parseSkills(resume, candidateId);
+        java.util.LinkedHashSet<String> allSkills = new java.util.LinkedHashSet<>(parseSkills(resume, candidateId));
+        allSkills.addAll(profile(candidateId).skills());
+        return List.copyOf(allSkills);
     }
 
     public JobResponse toCandidateJob(
@@ -60,11 +75,18 @@ public class JobMatchService {
             boolean isApplied,
             com.careerportal.app.model.ApplicationStatus status)
             throws IOException {
-        return JobResponse.from(
-                job,
-                skillsForCandidate(candidateId, resumeId),
-                isApplied,
-                status);
+        return toCandidateJob(job, candidateId, skillsForCandidate(candidateId, resumeId),
+                false, isApplied, status);
+    }
+
+    public JobResponse toCandidateJob(Job job, Long candidateId, List<String> skills,
+            boolean saved, boolean applied, com.careerportal.app.model.ApplicationStatus status) {
+        return JobResponse.from(job, skills, saved, applied, status)
+                .withMatchPercentage(compatibilityScorer.score(job, skills, profile(candidateId)));
+    }
+
+    public int matchScore(Job job, Long candidateId, List<String> skills) {
+        return compatibilityScorer.score(job, skills, profile(candidateId));
     }
 
     public ApplicationResponse toCandidateApplication(Application application)
@@ -76,12 +98,8 @@ public class JobMatchService {
         boolean isSaved = savedJobRepository.existsByCandidateIdAndJobId(
                 application.getCandidate().getId(),
                 application.getJob().getId());
-        JobResponse jobResponse = JobResponse.from(
-                application.getJob(),
-                skills,
-                isSaved,
-                true,
-                application.getStatus());
+        JobResponse jobResponse = toCandidateJob(application.getJob(),
+                application.getCandidate().getId(), skills, isSaved, true, application.getStatus());
         return ApplicationResponse.from(application, jobResponse);
     }
 
@@ -91,11 +109,8 @@ public class JobMatchService {
         List<String> skills = resume == null
                 ? List.of()
                 : parseSkills(resume, application.getCandidate().getId());
-        JobResponse jobResponse = JobResponse.from(
-                application.getJob(),
-                skills,
-                true,
-                application.getStatus());
+        JobResponse jobResponse = toCandidateJob(application.getJob(),
+                application.getCandidate().getId(), skills, false, true, application.getStatus());
         return AdminApplicationResponse.from(application, jobResponse);
     }
 
@@ -121,5 +136,16 @@ public class JobMatchService {
         ResumeParsedData parsedData =
                 resumeParsingService.parseResume(resume.getId(), candidateId);
         return parsedData.getSkills() == null ? List.of() : parsedData.getSkills();
+    }
+
+    private CandidateProfileData profile(Long candidateId) {
+        return profileRepository.findByUserId(candidateId)
+                .map(details -> {
+                    try {
+                        return objectMapper.readValue(details.getProfileData(), CandidateProfileData.class);
+                    } catch (JsonProcessingException ignored) {
+                        return CandidateProfileData.empty();
+                    }
+                }).orElseGet(CandidateProfileData::empty);
     }
 }

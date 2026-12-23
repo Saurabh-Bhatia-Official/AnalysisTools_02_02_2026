@@ -363,7 +363,13 @@ void main() {
 
       await harness.repository.logout();
 
-      expect(requests, isEmpty);
+      expect(requests, hasLength(1));
+      expect(requests.single.method, 'POST');
+      expect(requests.single.path, '/auth/logout');
+      expect(
+        requests.single.headers['Authorization'],
+        'Bearer saved-token',
+      );
       expect(await harness.storage.getToken(), isNull);
       expect(await harness.storage.getRefreshToken(), isNull);
       expect(harness.storage.getGuestPreviewMode(), isFalse);

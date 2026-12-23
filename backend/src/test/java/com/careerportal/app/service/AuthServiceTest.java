@@ -42,6 +42,8 @@ class AuthServiceTest {
     private UserDetailsService userDetailsService;
     private JwtService jwtService;
     private AccountRecoveryService recoveryService;
+    private LoginSessionService loginSessionService;
+    private LoginAttemptService loginAttemptService;
     private AuthService authService;
 
     @BeforeEach
@@ -52,13 +54,17 @@ class AuthServiceTest {
         userDetailsService = mock(UserDetailsService.class);
         jwtService = mock(JwtService.class);
         recoveryService = mock(AccountRecoveryService.class);
+        loginSessionService = mock(LoginSessionService.class);
+        loginAttemptService = mock(LoginAttemptService.class);
         authService = new AuthService(
                 userRepository,
                 passwordEncoder,
                 authenticationManager,
                 userDetailsService,
                 jwtService,
-                recoveryService);
+                recoveryService,
+                loginSessionService,
+                loginAttemptService);
     }
 
     @Test
@@ -110,7 +116,8 @@ class AuthServiceTest {
                 .build();
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(userDetailsService.loadUserByUsername(EMAIL)).thenReturn(details);
-        when(jwtService.generateToken(details, user.getTokenVersion())).thenReturn("login-token");
+        when(loginSessionService.start(user)).thenReturn(
+                new LoginSessionService.Tokens("login-token", "refresh-token", true));
         LoginRequest request = new LoginRequest();
         request.setEmail(EMAIL);
         request.setPassword("candidate-password");
@@ -118,7 +125,8 @@ class AuthServiceTest {
         AuthResponse response = authService.login(request);
 
         assertEquals("login-token", response.getToken());
-        verify(jwtService).generateToken(details, user.getTokenVersion());
+        assertEquals("refresh-token", response.getRefreshToken());
+        verify(loginSessionService).start(user);
         assertEquals(EMAIL, response.getUser().getEmail());
         assertFalse(response.getUser().getFullName().isBlank());
     }

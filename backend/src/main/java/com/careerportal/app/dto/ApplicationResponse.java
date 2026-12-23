@@ -9,7 +9,13 @@ public record ApplicationResponse(
         String status,
         LocalDateTime appliedAt,
         Long resumeId,
+        Long analysisId,
         JobResponse job) {
+
+    public ApplicationResponse(Long id, String status, LocalDateTime appliedAt,
+            Long resumeId, JobResponse job) {
+        this(id, status, appliedAt, resumeId, null, job);
+    }
 
     public static ApplicationResponse from(
             Application application,
@@ -19,6 +25,7 @@ public record ApplicationResponse(
                 application.getStatus().name(),
                 application.getAppliedAt(),
                 application.getResumeId(),
+                application.getAnalysisId(),
                 job);
     }
 }

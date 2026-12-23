@@ -6,6 +6,7 @@ import '../../../models/job_application.dart';
 import '../../../models/job_listing.dart';
 import '../../../repositories/repositories_provider.dart';
 import '../../authentication/providers/auth_provider.dart';
+import '../../dashboard/providers/dashboard_provider.dart';
 
 /// Filter parameters for matching jobs search.
 class JobFilterState {
@@ -64,7 +65,9 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
   @override
   Future<List<JobListing>> build() async {
     final session = ref.watch(authProvider).value;
-    if (session == null || !session.isAuthenticated) {
+    if (session == null ||
+        !session.isAuthenticated ||
+        session.user?.role != 'CANDIDATE') {
       return const [];
     }
     final filter = ref.watch(jobFilterProvider);
@@ -114,6 +117,7 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
       ref.invalidate(jobDetailsProvider(jobId));
       ref.invalidate(recommendedJobsProvider);
       ref.invalidate(trendingJobsProvider);
+      ref.invalidate(dashboardStatsProvider);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -122,11 +126,11 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
     }
   }
 
-  Future<String?> apply(String jobId, {String? resumeId}) async {
+  Future<String?> apply(String jobId, {String? resumeId, String? analysisId}) async {
     try {
       final application = await ref
           .read(jobRepositoryProvider)
-          .applyToJob(jobId, resumeId: resumeId);
+          .applyToJob(jobId, resumeId: resumeId, analysisId: analysisId);
       final updated = application.job.copyWith(
         isApplied: true,
         applicationStatus: application.status,
@@ -140,6 +144,7 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
       ref.invalidate(appliedJobsProvider);
       ref.invalidate(recommendedJobsProvider);
       ref.invalidate(trendingJobsProvider);
+      ref.invalidate(dashboardStatsProvider);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -165,6 +170,7 @@ class MatchingJobsNotifier extends AsyncNotifier<List<JobListing>> {
       ref.invalidate(appliedJobsProvider);
       ref.invalidate(myApplicationsProvider);
       ref.invalidate(applicationHistoryProvider(applicationId));
+      ref.invalidate(dashboardStatsProvider);
       return null;
     } on ApiException catch (error) {
       return error.message;
@@ -183,13 +189,21 @@ final jobDetailsProvider = FutureProvider.family<JobListing, String>(
   (ref, jobId) => ref.read(jobRepositoryProvider).fetchJobById(jobId),
 );
 
-final adminJobsProvider = FutureProvider<List<JobListing>>(
-  (ref) => ref.read(jobRepositoryProvider).fetchMyJobs(),
-);
+final adminJobsProvider = FutureProvider<List<JobListing>>((ref) {
+  final session = ref.watch(authProvider).value;
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'ADMIN') {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchMyJobs();
+});
 
 final savedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
   final session = ref.watch(authProvider).value;
-  if (session == null || !session.isAuthenticated) {
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'CANDIDATE') {
     return const [];
   }
   return ref.read(jobRepositoryProvider).fetchSavedJobs();
@@ -197,7 +211,9 @@ final savedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
 
 final appliedJobsProvider = FutureProvider<List<JobListing>>((ref) async {
   final session = ref.watch(authProvider).value;
-  if (session == null || !session.isAuthenticated) {
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'CANDIDATE') {
     return const [];
   }
   return ref.read(jobRepositoryProvider).fetchAppliedJobs();
@@ -207,7 +223,9 @@ final myApplicationsProvider = FutureProvider<List<JobApplication>>((
   ref,
 ) async {
   final session = ref.watch(authProvider).value;
-  if (session == null || !session.isAuthenticated) {
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'CANDIDATE') {
     return const [];
   }
   return ref.read(jobRepositoryProvider).fetchMyApplications();
@@ -218,14 +236,35 @@ final applicationHistoryProvider =
       return ref.read(jobRepositoryProvider).fetchApplicationHistory(id);
     });
 
-final recommendedJobsProvider = FutureProvider<List<JobListing>>(
-  (ref) => ref.read(jobRepositoryProvider).fetchRecommendations(),
-);
+final recommendedJobsProvider = FutureProvider<List<JobListing>>((ref) {
+  final session = ref.watch(authProvider).value;
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'CANDIDATE') {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchRecommendations();
+});
 
-final trendingJobsProvider = FutureProvider<List<JobListing>>(
-  (ref) => ref.read(jobRepositoryProvider).fetchTrendingJobs(),
-);
+final trendingJobsProvider = FutureProvider<List<JobListing>>((ref) {
+  final session = ref.watch(authProvider).value;
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'CANDIDATE') {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchTrendingJobs();
+});
 
-final similarJobsProvider = FutureProvider.family<List<JobListing>, String>(
-  (ref, id) => ref.read(jobRepositoryProvider).fetchSimilarJobs(id),
-);
+final similarJobsProvider = FutureProvider.family<List<JobListing>, String>((
+  ref,
+  id,
+) {
+  final session = ref.watch(authProvider).value;
+  if (session == null ||
+      !session.isAuthenticated ||
+      session.user?.role != 'CANDIDATE') {
+    return const [];
+  }
+  return ref.read(jobRepositoryProvider).fetchSimilarJobs(id);
+});

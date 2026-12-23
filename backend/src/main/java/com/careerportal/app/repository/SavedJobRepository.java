@@ -17,6 +17,8 @@ public interface SavedJobRepository extends JpaRepository<SavedJob, Long> {
 
     List<SavedJob> findByCandidateIdOrderBySavedAtDesc(Long candidateId);
 
+    List<SavedJob> findTop5ByCandidateIdOrderBySavedAtDesc(Long candidateId);
+
     int deleteByCandidateIdAndJobId(Long candidateId, Long jobId);
 
     int deleteAllByJobId(Long jobId);

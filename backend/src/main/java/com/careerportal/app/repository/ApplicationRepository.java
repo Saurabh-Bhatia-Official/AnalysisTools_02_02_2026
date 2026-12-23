@@ -33,6 +33,7 @@ public interface ApplicationRepository
                         Long candidateId, List<Long> jobIds);
 
         boolean existsByJobId(Long jobId);
+        boolean existsByResumeId(Long resumeId);
 
         Optional<Application> findByIdAndCandidateId(
                         Long applicationId, Long candidateId);
@@ -61,6 +62,13 @@ public interface ApplicationRepository
         long countByJobCreatedById(Long adminId);
 
         long countByStatus(ApplicationStatus status);
+        long countByAnalysisIdIsNotNull();
+        long countByAnalysisIdIsNull();
+        long countByAppliedAtBetween(LocalDateTime from, LocalDateTime to);
+        long countByStatusAndAppliedAtBetween(ApplicationStatus status, LocalDateTime from, LocalDateTime to);
+        long countByAnalysisIdIsNotNullAndAppliedAtBetween(LocalDateTime from, LocalDateTime to);
+        long countByAnalysisIdIsNullAndAppliedAtBetween(LocalDateTime from, LocalDateTime to);
+        List<Application> findTop10ByCandidateIdOrderByAppliedAtDesc(Long candidateId);
 
         long countByCandidateIdAndStatus(
                         Long candidateId,

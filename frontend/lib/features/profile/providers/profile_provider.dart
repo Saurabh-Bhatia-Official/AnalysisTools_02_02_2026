@@ -14,6 +14,9 @@ class ProfileNotifier extends AsyncNotifier<UserProfile?> {
     if (session == null || !session.isAuthenticated) {
       return null;
     }
+    if (session.user?.role == 'ADMIN') {
+      return session.user;
+    }
     return ref.read(profileRepositoryProvider).fetchProfile();
   }
 
@@ -23,6 +26,9 @@ class ProfileNotifier extends AsyncNotifier<UserProfile?> {
       final session = ref.read(authProvider).value;
       if (session == null || !session.isAuthenticated) {
         return null;
+      }
+      if (session.user?.role == 'ADMIN') {
+        return session.user;
       }
       return ref.read(profileRepositoryProvider).fetchProfile();
     });

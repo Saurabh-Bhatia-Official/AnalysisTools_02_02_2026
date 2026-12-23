@@ -163,7 +163,7 @@ class JobApplicationControllerTest {
         Application application = new Application();
         ApplicationResponse response = new ApplicationResponse(
                 91L, "APPLIED", null, 31L, jobResponse());
-        when(applicationService.applyForJob(42L, 31L, CANDIDATE_EMAIL))
+        when(applicationService.applyForJob(42L, 31L, null, CANDIDATE_EMAIL))
                 .thenReturn(application);
         when(jobMatchService.toCandidateApplication(application)).thenReturn(response);
 

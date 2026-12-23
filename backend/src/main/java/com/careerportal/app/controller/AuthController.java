@@ -11,6 +11,7 @@ import com.careerportal.app.dto.ResetAuthorizationResponse;
 import com.careerportal.app.dto.ResetPasswordRequest;
 import com.careerportal.app.service.AccountRecoveryService;
 import com.careerportal.app.service.AuthService;
+import com.careerportal.app.service.LoginSessionService;
 
 import jakarta.validation.Valid;
 
@@ -26,12 +27,15 @@ public class AuthController {
 
     private final AuthService authService;
     private final AccountRecoveryService accountRecoveryService;
+    private final LoginSessionService loginSessionService;
 
     public AuthController(
             AuthService authService,
-            AccountRecoveryService accountRecoveryService) {
+            AccountRecoveryService accountRecoveryService,
+            LoginSessionService loginSessionService) {
         this.authService = authService;
         this.accountRecoveryService = accountRecoveryService;
+        this.loginSessionService = loginSessionService;
     }
 
     @PostMapping("/register")
@@ -53,6 +57,31 @@ public class AuthController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshRequest request) {
+        LoginSessionService.Tokens tokens = loginSessionService.rotate(request.refreshToken());
+        if (!tokens.valid()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Refresh token is invalid, expired, revoked, or already used.");
+        }
+        return ResponseEntity.ok(new AuthResponse("Token refreshed", tokens.accessToken(),
+                tokens.refreshToken(), null, null, null, null));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiMessageResponse> logout(
+            Authentication authentication,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required.");
+        }
+        loginSessionService.logout(authorization.substring(7), authentication.getName());
+        return ResponseEntity.ok(new ApiMessageResponse("Logged out successfully."));
+    }
+
+    public record RefreshRequest(@jakarta.validation.constraints.NotBlank String refreshToken) { }
 
     @PostMapping("/verify-email")
     public ResponseEntity<ApiMessageResponse> verifyEmail(

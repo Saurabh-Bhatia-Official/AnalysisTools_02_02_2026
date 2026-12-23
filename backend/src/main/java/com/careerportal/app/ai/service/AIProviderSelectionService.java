@@ -19,17 +19,23 @@ public class AIProviderSelectionService {
         private final OpenAIService openAIService;
         private final ClaudeAIService claudeAIService;
         private final GroqAIService groqAIService;
+        private final OllamaAIService ollamaAIService;
+        private final ProviderResilienceService resilienceService;
 
         public AIProviderSelectionService(
                         GeminiAIService geminiAIService,
                         OpenAIService openAIService,
                         ClaudeAIService claudeAIService,
-                        GroqAIService groqAIService) {
+                        GroqAIService groqAIService,
+                        OllamaAIService ollamaAIService,
+                        ProviderResilienceService resilienceService) {
 
                 this.geminiAIService = geminiAIService;
                 this.openAIService = openAIService;
                 this.claudeAIService = claudeAIService;
                 this.groqAIService = groqAIService;
+                this.ollamaAIService = ollamaAIService;
+                this.resilienceService = resilienceService;
         }
 
         public AIAnalysisResponse analyzeResume(
@@ -59,20 +65,24 @@ public class AIProviderSelectionService {
                 switch (provider) {
 
                         case "GEMINI":
-                                return geminiAIService.analyzeResume(
-                                                email, analysisRequest);
+                                return resilienceService.execute(provider,
+                                        () -> geminiAIService.analyzeResume(email, analysisRequest));
 
                         case "OPENAI":
-                                return openAIService.analyzeResume(
-                                                email, analysisRequest);
+                                return resilienceService.execute(provider,
+                                        () -> openAIService.analyzeResume(email, analysisRequest));
 
                         case "ANTHROPIC":
-                                return claudeAIService.analyzeResume(
-                                                email, analysisRequest);
+                                return resilienceService.execute(provider,
+                                        () -> claudeAIService.analyzeResume(email, analysisRequest));
 
                         case "META_LLAMA":
-                                return groqAIService.analyzeResume(
-                                                email, analysisRequest);
+                                return resilienceService.execute(provider,
+                                        () -> groqAIService.analyzeResume(email, analysisRequest));
+
+                        case "OLLAMA":
+                                return resilienceService.execute(provider,
+                                        () -> ollamaAIService.analyzeResume(email, analysisRequest));
 
                         default:
                                 throw new ResponseStatusException(
@@ -111,20 +121,27 @@ public class AIProviderSelectionService {
                                 geminiRequest.setModel(model);
                                 geminiRequest.setPrompt(prompt);
 
-                                return geminiAIService.generateAnalysis(
-                                                email, geminiRequest);
+                                return resilienceService.execute(selectedProvider,
+                                        () -> geminiAIService.generateAnalysis(email, geminiRequest));
 
                         case "OPENAI":
-                                return openAIService.generatePrompt(
-                                                email, apiKeyId, model, prompt);
+                                return resilienceService.execute(selectedProvider,
+                                        () -> openAIService.generatePrompt(email, apiKeyId, model, prompt));
 
                         case "ANTHROPIC":
-                                return claudeAIService.generatePrompt(
-                                                email, apiKeyId, model, prompt);
+                                return resilienceService.execute(selectedProvider,
+                                        () -> claudeAIService.generatePrompt(email, apiKeyId, model, prompt));
 
                         case "META_LLAMA":
-                                return groqAIService.generatePrompt(
-                                                email, apiKeyId, model, prompt);
+                                return resilienceService.execute(selectedProvider,
+                                        () -> groqAIService.generatePrompt(email, apiKeyId, model, prompt));
+
+                        case "OLLAMA":
+                                GeminiAnalysisRequest ollamaRequest = new GeminiAnalysisRequest();
+                                ollamaRequest.setModel(model);
+                                ollamaRequest.setPrompt(prompt);
+                                return resilienceService.execute(selectedProvider,
+                                        () -> ollamaAIService.generate(ollamaRequest));
 
                         default:
                                 throw new ResponseStatusException(

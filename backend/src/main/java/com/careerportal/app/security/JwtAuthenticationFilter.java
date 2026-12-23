@@ -15,9 +15,11 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.careerportal.app.repository.UserRepository;
+import com.careerportal.app.service.LoginSessionService;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -28,15 +30,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final UserRepository userRepository;
+    private final ObjectProvider<LoginSessionService> loginSessionServices;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserDetailsService userDetailsService,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ObjectProvider<LoginSessionService> loginSessionServices) {
 
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
         this.userRepository = userRepository;
+        this.loginSessionServices = loginSessionServices;
     }
 
     @Override
@@ -66,7 +71,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .map(user -> user.getTokenVersion())
                         .orElse(-1);
 
-                if (userDetails.isEnabled()
+                String sessionId = jwtService.extractSessionId(token);
+                boolean sessionValid = true;
+                if (sessionId != null) {
+                    LoginSessionService sessions = loginSessionServices.getIfAvailable();
+                    sessionValid = sessions != null && sessions.isActive(sessionId,
+                            userRepository.findByEmail(email).map(user -> user.getId()).orElse(-1L));
+                }
+                if (userDetails.isEnabled() && sessionValid
                         && jwtService.isTokenValid(token, userDetails, tokenVersion)) {
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

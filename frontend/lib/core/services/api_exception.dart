@@ -3,6 +3,7 @@ class ApiException implements Exception {
   const ApiException({
     required this.message,
     this.statusCode,
+    this.retryAfterSeconds,
     this.isNetworkError = false,
     this.isUnauthorized = false,
     this.isForbidden = false,
@@ -16,6 +17,7 @@ class ApiException implements Exception {
 
   final String message;
   final int? statusCode;
+  final int? retryAfterSeconds;
   final bool isNetworkError;
   final bool isUnauthorized;
   final bool isForbidden;

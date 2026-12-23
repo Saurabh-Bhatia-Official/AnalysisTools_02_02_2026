@@ -7,7 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/core/services/api_client.dart';
 import 'package:frontend/core/services/storage_service.dart';
+import 'package:frontend/features/authentication/providers/auth_provider.dart';
 import 'package:frontend/features/notifications/screens/notification_center_screen.dart';
+import 'package:frontend/models/auth_session.dart';
+import 'package:frontend/models/user_profile.dart';
 import 'package:frontend/repositories/notification_repository.dart';
 import 'package:frontend/repositories/repositories_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +58,19 @@ ResponseBody _json(Object value) => ResponseBody.fromString(
   },
 );
 
+class _SignedInAuth extends AuthNotifier {
+  @override
+  Future<AuthSession> build() async => const AuthSession(
+    token: 'candidate-token',
+    user: UserProfile(
+      id: '2',
+      fullName: 'Test Candidate',
+      email: 'candidate@example.com',
+      role: 'CANDIDATE',
+    ),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -65,6 +81,10 @@ void main() {
       final (api, adapter) = await _api((request) {
         if (request.path == '/notifications/unread-count') {
           return _json({'unreadCount': isRead ? 0 : 1});
+        }
+        if (request.path == '/notifications/devices' &&
+            request.method == 'GET') {
+          return _json([]);
         }
         if (request.path == '/notifications' && request.method == 'GET') {
           return _json({
@@ -116,6 +136,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            authProvider.overrideWith(_SignedInAuth.new),
             notificationRepositoryProvider.overrideWithValue(
               NotificationRepository(api),
             ),

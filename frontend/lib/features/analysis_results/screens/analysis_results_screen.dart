@@ -90,6 +90,7 @@ class AnalysisResultsScreen extends ConsumerWidget {
                             _ApplyForAnalyzedJobButton(
                               job: targetJob,
                               resumeId: analysis.resumeId,
+                              analysisId: analysis.id,
                             ),
                           OutlinedButton.icon(
                             onPressed: () {
@@ -228,10 +229,11 @@ class _AnalysisPdfDownloadButtonState
 }
 
 class _ApplyForAnalyzedJobButton extends ConsumerStatefulWidget {
-  const _ApplyForAnalyzedJobButton({required this.job, required this.resumeId});
+  const _ApplyForAnalyzedJobButton({required this.job, required this.resumeId, required this.analysisId});
 
   final JobListing job;
   final String resumeId;
+  final String analysisId;
 
   @override
   ConsumerState<_ApplyForAnalyzedJobButton> createState() =>
@@ -246,7 +248,7 @@ class _ApplyForAnalyzedJobButtonState
     setState(() => _isApplying = true);
     final error = await ref
         .read(matchingJobsProvider.notifier)
-        .apply(widget.job.id, resumeId: widget.resumeId);
+        .apply(widget.job.id, resumeId: widget.resumeId, analysisId: widget.analysisId);
     if (!mounted) return;
     setState(() => _isApplying = false);
     if (error != null) {

@@ -5,6 +5,7 @@ public class AuthResponse {
 
     private String message;
     private String token;
+    private String refreshToken;
     private UserData user;
 
     public AuthResponse() {}
@@ -22,6 +23,12 @@ public class AuthResponse {
         this.user = new UserData(userId, name, email, role);
     }
 
+    public AuthResponse(String message, String token, String refreshToken,
+            Long userId, String name, String email, String role) {
+        this(message, token, userId, name, email, role);
+        this.refreshToken = refreshToken;
+    }
+
     public String getMessage() {
         return message;
     }
@@ -29,6 +36,8 @@ public class AuthResponse {
     public String getToken() {
         return token;
     }
+
+    public String getRefreshToken() { return refreshToken; }
 
     public UserData getUser() {
         return user;

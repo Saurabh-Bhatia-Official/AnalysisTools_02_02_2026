@@ -5,6 +5,7 @@ import '../../../core/utils/file_validator.dart';
 import '../../../models/resume_document.dart';
 import '../../../repositories/repositories_provider.dart';
 import '../../authentication/providers/auth_provider.dart';
+import '../../dashboard/providers/dashboard_provider.dart';
 
 /// Represents a locally staged file selected via drag-and-drop or file picker.
 class SelectedResumeFile {
@@ -116,11 +117,39 @@ class ResumesNotifier extends AsyncNotifier<List<ResumeDocument>> {
       final current = List<ResumeDocument>.from(state.value ?? const [])
         ..removeWhere((r) => r.id == resumeId);
       state = AsyncValue.data(current);
+      ref.invalidate(dashboardStatsProvider);
       return null;
     } on ApiException catch (e) {
       return e.message;
     } catch (e) {
       return e.toString();
+    }
+  }
+
+  Future<String?> setDefaultResume(String resumeId) async {
+    try {
+      final updated = await ref.read(resumeRepositoryProvider).setDefaultResume(resumeId);
+      final current = List<ResumeDocument>.from(state.value ?? const []);
+      state = AsyncValue.data(current.map((resume) => resume.id == updated.id
+          ? updated
+          : ResumeDocument(
+              id: resume.id,
+              fileName: resume.fileName,
+              fileSizeBytes: resume.fileSizeBytes,
+              fileType: resume.fileType,
+              uploadedAt: resume.uploadedAt,
+              versionNumber: resume.versionNumber,
+              isDefault: false,
+              supersedesResumeId: resume.supersedesResumeId,
+              downloadUrl: resume.downloadUrl,
+              latestAtsScore: resume.latestAtsScore,
+              status: resume.status,
+            )).toList());
+      return null;
+    } on ApiException catch (error) {
+      return error.message;
+    } catch (error) {
+      return error.toString();
     }
   }
 }
@@ -225,6 +254,7 @@ class ResumeUploadNotifier extends Notifier<ResumeUploadState> {
             );
 
       ref.read(resumesProvider.notifier).upsertLocal(uploaded);
+      ref.invalidate(dashboardStatsProvider);
       state = state.copyWith(
         isUploading: false,
         uploadProgress: 1.0,

@@ -2,17 +2,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/app_notification.dart';
 import '../../../repositories/repositories_provider.dart';
+import '../../authentication/providers/auth_provider.dart';
 
-final unreadNotificationCountProvider = FutureProvider<int>(
-  (ref) => ref.watch(notificationRepositoryProvider).unreadCount(),
-);
+final unreadNotificationCountProvider = FutureProvider<int>((ref) {
+  final session = ref.watch(authProvider).value;
+  if (session == null || !session.isAuthenticated) return 0;
+  return ref.watch(notificationRepositoryProvider).unreadCount();
+});
+
+final registeredDevicesProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
+  final session = ref.watch(authProvider).value;
+  if (session == null || !session.isAuthenticated) return const [];
+  return ref.watch(notificationRepositoryProvider).fetchDevices();
+});
 
 class NotificationCenterNotifier extends AsyncNotifier<NotificationPage> {
   static const _pageSize = 20;
 
   @override
-  Future<NotificationPage> build() =>
-      ref.read(notificationRepositoryProvider).fetch(size: _pageSize);
+  Future<NotificationPage> build() async {
+    final session = ref.watch(authProvider).value;
+    if (session == null || !session.isAuthenticated) {
+      return const NotificationPage(
+        items: [],
+        page: 0,
+        totalElements: 0,
+        totalPages: 0,
+        hasNext: false,
+      );
+    }
+    return ref.read(notificationRepositoryProvider).fetch(size: _pageSize);
+  }
 
   Future<void> refresh() async {
     state = const AsyncValue.loading();
