@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,11 +24,15 @@ class ProfileScreen extends ConsumerWidget {
   Future<void> _editProfile(
     BuildContext context,
     WidgetRef ref,
-    UserProfile profile,
-  ) async {
+    UserProfile profile, {
+    int initialTab = 0,
+  }) async {
     final updated = await showDialog<UserProfile>(
       context: context,
-      builder: (_) => EditProfileDialog(profile: profile),
+      builder: (_) => EditProfileDialog(
+        profile: profile,
+        initialTab: initialTab,
+      ),
     );
     if (updated == null) return;
 
@@ -44,7 +51,6 @@ class ProfileScreen extends ConsumerWidget {
     final padding = Responsive.pagePadding(context);
     final profileAsync = ref.watch(profileProvider);
     final stats = ref.watch(dashboardStatsProvider).value;
-    final privacy = ref.watch(appSettingsProvider);
 
     return SingleChildScrollView(
       padding: padding,
@@ -147,6 +153,15 @@ class ProfileScreen extends ConsumerWidget {
                 );
               }
 
+              final completeness = profile.computeCompleteness();
+              final hasLocalPhoto = !kIsWeb &&
+                  profile.localPhotoPath != null &&
+                  profile.localPhotoPath!.isNotEmpty &&
+                  File(profile.localPhotoPath!).existsSync();
+              final sortedEducation = profile.sortedEducation;
+              final detailedSkills = profile.effectiveSkills;
+              final totalYears = profile.totalExperienceYears;
+
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -203,14 +218,15 @@ class ProfileScreen extends ConsumerWidget {
                         CircleAvatar(
                           radius: 36,
                           backgroundColor: AppColors.lightGreen,
-                          backgroundImage:
-                              profile.avatarUrl != null &&
-                                  profile.avatarUrl!.isNotEmpty
-                              ? NetworkImage(profile.avatarUrl!)
-                              : null,
-                          child:
-                              profile.avatarUrl == null ||
-                                  profile.avatarUrl!.isEmpty
+                          backgroundImage: hasLocalPhoto
+                              ? FileImage(File(profile.localPhotoPath!))
+                              : (profile.avatarUrl != null &&
+                                      profile.avatarUrl!.isNotEmpty
+                                  ? NetworkImage(profile.avatarUrl!)
+                                  : null),
+                          child: !hasLocalPhoto &&
+                                  (profile.avatarUrl == null ||
+                                      profile.avatarUrl!.isEmpty)
                               ? Text(
                                   Formatters.initials(profile.fullName),
                                   style: const TextStyle(
@@ -226,11 +242,35 @@ class ProfileScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                profile.fullName,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.headlineMedium,
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    profile.fullName,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.headlineMedium,
+                                  ),
+                                  Chip(
+                                    backgroundColor: profile.isAvailableForWork
+                                        ? AppColors.lightGreen
+                                        : AppColors.surfaceSubtle,
+                                    label: Text(
+                                      profile.isAvailableForWork
+                                          ? 'Available for Work'
+                                          : 'Not Actively Looking',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: profile.isAvailableForWork
+                                            ? AppColors.darkGreen
+                                            : AppColors.secondaryText,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               if (profile.headline != null &&
                                   profile.headline!.isNotEmpty) ...[
@@ -244,19 +284,27 @@ class ProfileScreen extends ConsumerWidget {
                                   ),
                                 ),
                               ],
+                              if (profile.summary != null &&
+                                  profile.summary!.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  profile.summary!,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               Wrap(
                                 spacing: 16,
                                 runSpacing: 6,
                                 children: [
-                                if (!privacy.hideEmail)
-                                  _ProfileMeta(
-                                    icon: Icons.email_outlined,
-                                    text: profile.email,
-                                  ),
-                                if (!privacy.hidePhone &&
-                                    profile.phone != null &&
-                                    profile.phone!.isNotEmpty)
+                                  if (profile.showEmail)
+                                    _ProfileMeta(
+                                      icon: Icons.email_outlined,
+                                      text: profile.email,
+                                    ),
+                                  if (profile.showPhone &&
+                                      profile.phone != null &&
+                                      profile.phone!.isNotEmpty)
                                     _ProfileMeta(
                                       icon: Icons.phone_outlined,
                                       text: profile.phone!,
@@ -267,20 +315,180 @@ class ProfileScreen extends ConsumerWidget {
                                       icon: Icons.location_on_outlined,
                                       text: profile.location!,
                                     ),
-                                _ProfileMeta(
-                                  icon: privacy.profileAvailable
-                                      ? Icons.work_outline_rounded
-                                      : Icons.pause_circle_outline_rounded,
-                                  text: privacy.profileAvailable
-                                      ? 'Available for opportunities'
-                                      : 'Not currently available',
-                                ),
+                                  if (totalYears > 0)
+                                    _ProfileMeta(
+                                      icon: Icons.work_history_outlined,
+                                      text:
+                                          '${totalYears.toStringAsFixed(totalYears % 1 == 0 ? 0 : 1)} yrs exp',
+                                    ),
                                 ],
                               ),
                             ],
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Module 06: Profile Completeness Tracker
+                  AppCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Profile Completeness',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            Text(
+                              '${completeness.percentage}%',
+                              style: const TextStyle(
+                                color: AppColors.primaryGreen,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: completeness.percentage / 100.0,
+                            minHeight: 10,
+                            backgroundColor: AppColors.lightGreen,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (completeness.incompletePrompts.isEmpty)
+                          const Text(
+                            'Your profile is 100% complete and ready for top matches.',
+                          )
+                        else
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final item in completeness.incompletePrompts)
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.add_circle_outline,
+                                    size: 16,
+                                    color: AppColors.primaryGreen,
+                                  ),
+                                  label: Text('${item.section}: ${item.prompt}'),
+                                  onPressed: () {
+                                    final tab = switch (item.section) {
+                                      'Education' => 1,
+                                      'Experience' => 2,
+                                      'Skills' => 3,
+                                      'Preferences' => 4,
+                                      _ => 0,
+                                    };
+                                    _editProfile(
+                                      context,
+                                      ref,
+                                      profile,
+                                      initialTab: tab,
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Module 07: Local Profile Visibility & Privacy Controls
+                  AppCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                        Text(
+                          'Profile Visibility & Local Privacy',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 6),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Available for Job Opportunities'),
+                          value: profile.isAvailableForWork,
+                          onChanged: (v) => ref
+                              .read(profileProvider.notifier)
+                              .updateLocalPrivacy(isAvailableForWork: v),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Show Email Address on Profile'),
+                          value: profile.showEmail,
+                          onChanged: (v) => ref
+                              .read(profileProvider.notifier)
+                              .updateLocalPrivacy(showEmail: v),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Show Phone Number on Profile'),
+                          value: profile.showPhone,
+                          onChanged: (v) => ref
+                              .read(profileProvider.notifier)
+                              .updateLocalPrivacy(showPhone: v),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await ref
+                                    .read(profileProvider.notifier)
+                                    .resetLocalProfile();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Local profile reset.'),
+                                    ),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.restore_rounded, size: 18),
+                              label: const Text('Reset Local Profile'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await ref
+                                    .read(profileProvider.notifier)
+                                    .clearDeviceCache();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Device cache cleared.'),
+                                    ),
+                                  );
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                              ),
+                              icon: const Icon(
+                                Icons.cleaning_services_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Clear Device Cache'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -321,10 +529,32 @@ class ProfileScreen extends ConsumerWidget {
                             const SizedBox(height: 8),
                             _PrefRow(
                               label: 'Work Mode',
-                              value: profile.jobPreferences.remoteOnly
-                                  ? 'Remote Only'
-                                  : 'Flexible / Onsite / Hybrid',
+                              value: profile.jobPreferences.workModes.isNotEmpty
+                                  ? profile.jobPreferences.workModes.join(', ')
+                                  : (profile.jobPreferences.remoteOnly
+                                      ? 'Remote Only'
+                                      : 'Flexible / Onsite / Hybrid'),
                             ),
+                            if (profile.jobPreferences.minCompensationLpa !=
+                                    null ||
+                                profile.jobPreferences.maxCompensationLpa !=
+                                    null) ...[
+                              const SizedBox(height: 8),
+                              _PrefRow(
+                                label: 'Expected Compensation (LPA)',
+                                value:
+                                    '${profile.jobPreferences.minCompensationLpa ?? '-'} - ${profile.jobPreferences.maxCompensationLpa ?? '-'} LPA',
+                              ),
+                            ],
+                            if (profile.jobPreferences.noticePeriod != null &&
+                                profile.jobPreferences.noticePeriod!
+                                    .isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              _PrefRow(
+                                label: 'Notice Period',
+                                value: profile.jobPreferences.noticePeriod!,
+                              ),
+                            ],
                           ],
                         ),
                       );
@@ -338,7 +568,7 @@ class ProfileScreen extends ConsumerWidget {
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 12),
-                            if (profile.skills.isEmpty)
+                            if (detailedSkills.isEmpty)
                               Text(
                                 'No skills added to your profile yet.',
                                 style: Theme.of(context).textTheme.bodyMedium,
@@ -348,8 +578,19 @@ class ProfileScreen extends ConsumerWidget {
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: [
-                                  for (final s in profile.skills)
-                                    Chip(label: Text(s)),
+                                  for (final s in detailedSkills)
+                                    Chip(
+                                      avatar: s.isPrimary
+                                          ? const Icon(
+                                              Icons.star_rounded,
+                                              size: 16,
+                                              color: AppColors.warning,
+                                            )
+                                          : null,
+                                      label: Text(
+                                        '${s.name} (${s.category} • ${s.proficiency})',
+                                      ),
+                                    ),
                                 ],
                               ),
                           ],
@@ -404,13 +645,13 @@ class ProfileScreen extends ConsumerWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        e.title,
+                                        '${e.title} (${e.employmentType})',
                                         style: Theme.of(
                                           context,
                                         ).textTheme.titleSmall,
                                       ),
                                       Text(
-                                        '${e.company} • ${e.period}',
+                                        '${e.company} • ${e.period}${e.isCurrent ? ' • Current' : ''}',
                                         style: Theme.of(
                                           context,
                                         ).textTheme.bodySmall,
@@ -419,6 +660,11 @@ class ProfileScreen extends ConsumerWidget {
                                         const SizedBox(height: 4),
                                         Text(e.description),
                                       ],
+                                      for (final d in e.deliverables)
+                                        Text('• $d',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall),
                                     ],
                                   ),
                                 ),
@@ -435,13 +681,13 @@ class ProfileScreen extends ConsumerWidget {
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 12),
-                            if (profile.education.isEmpty)
+                            if (sortedEducation.isEmpty)
                               Text(
                                 'No education records found.',
                                 style: Theme.of(context).textTheme.bodyMedium,
                               )
                             else
-                              for (final ed in profile.education)
+                              for (final ed in sortedEducation)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Column(
@@ -449,17 +695,25 @@ class ProfileScreen extends ConsumerWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        ed.degree,
+                                        '${ed.degree}${ed.fieldOfStudy.isEmpty ? '' : ' in ${ed.fieldOfStudy}'}',
                                         style: Theme.of(
                                           context,
                                         ).textTheme.titleSmall,
                                       ),
                                       Text(
-                                        '${ed.institution} • ${ed.period}',
+                                        '${ed.institution} • ${ed.period}'
+                                        '${ed.grade != null ? ' • ${ed.scoreType}: ${ed.grade}' : ''}',
                                         style: Theme.of(
                                           context,
                                         ).textTheme.bodySmall,
                                       ),
+                                      if (ed.achievements.isNotEmpty)
+                                        Text(
+                                          ed.achievements,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
                                     ],
                                   ),
                                 ),

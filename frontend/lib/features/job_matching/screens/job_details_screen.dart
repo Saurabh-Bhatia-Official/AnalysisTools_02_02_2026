@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/sample_jobs.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../models/job_listing.dart';
+import '../../authentication/providers/auth_provider.dart';
 import '../providers/jobs_provider.dart';
 
 class JobDetailsScreen extends ConsumerStatefulWidget {
@@ -169,8 +172,14 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                       children: [
                         _MetaChip(label: job.jobType),
                         _MetaChip(label: job.workMode),
+                        if (job.experienceLevel?.isNotEmpty ?? false)
+                          _MetaChip(label: job.experienceLevel!),
                         if (job.salaryRange?.isNotEmpty ?? false)
                           _MetaChip(label: job.salaryRange!),
+                        if (job.postedAt != null)
+                          _MetaChip(
+                            label: 'Posted ${Formatters.shortDate(job.postedAt!)}',
+                          ),
                       ],
                     ),
                   ],
@@ -212,6 +221,19 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                           : job.description,
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
+                    if (job.eligibility != null &&
+                        job.eligibility!.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Eligibility Highlights',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        job.eligibility!,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
                   ],
                 ),
               );
@@ -297,6 +319,49 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
             },
           ),
           const SizedBox(height: 18),
+          _CompanyOverviewCard(
+            job: job,
+            onViewOpening: (opening) =>
+                context.push(AppRoutes.jobDetails, extra: opening),
+          ),
+          const SizedBox(height: 18),
+          if (ref.watch(authProvider).value?.isAuthenticated != true) ...[
+            AppCard(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.workspace_premium_outlined,
+                    color: AppColors.primaryGreen,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Unlock Live Submission & Server-Side AI Analysis',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sign in to submit live applications, run cloud ATS resume scoring, and receive real-time status alerts.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    onPressed: () => context.go(AppRoutes.auth),
+                    child: const Text('Sign In / Upgrade'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
           AppCard(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -364,6 +429,85 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompanyOverviewCard extends StatelessWidget {
+  const _CompanyOverviewCard({
+    required this.job,
+    required this.onViewOpening,
+  });
+
+  final JobListing job;
+  final ValueChanged<JobListing> onViewOpening;
+
+  @override
+  Widget build(BuildContext context) {
+    final industry = job.companyIndustry ?? 'Technology & Digital Services';
+    final hq = job.companyHeadquarters ?? job.location;
+    final summary = job.companySummary ??
+        '${job.companyName} is hiring for ${job.workMode.toLowerCase()} and ${job.jobType.toLowerCase()} roles in $hq.';
+    final companyOpenings = SampleJobs.listings
+        .where(
+          (item) =>
+              item.id != job.id &&
+              item.companyName.toLowerCase() == job.companyName.toLowerCase(),
+        )
+        .toList();
+
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.business_outlined,
+                color: AppColors.primaryGreen,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Company & Recruiter Overview — ${job.companyName}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              _MetaChip(label: 'Industry: $industry'),
+              _MetaChip(label: 'HQ: $hq'),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(summary, style: Theme.of(context).textTheme.bodyMedium),
+          if (companyOpenings.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Other Openings at ${job.companyName}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final opening in companyOpenings)
+                  ActionChip(
+                    label: Text('${opening.title} (${opening.location})'),
+                    onPressed: () => onViewOpening(opening),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

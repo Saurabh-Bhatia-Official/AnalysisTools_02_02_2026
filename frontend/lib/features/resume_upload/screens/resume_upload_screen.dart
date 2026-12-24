@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/utils/file_opener.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_card.dart';
@@ -245,7 +246,8 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${selectedFile.extension.toUpperCase()} • ${Formatters.fileSize(selectedFile.sizeBytes)}',
+                                        '${selectedFile.extension.toUpperCase()} • ${Formatters.fileSize(selectedFile.sizeBytes)}'
+                                        '${selectedFile.selectedAt != null ? ' • Selected ${Formatters.shortDate(selectedFile.selectedAt!)}' : ''}',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,
@@ -253,6 +255,30 @@ class _ResumeUploadScreenState extends ConsumerState<ResumeUploadScreen> {
                                     ],
                                   ),
                                 ),
+                                if (selectedFile.filePath != null) ...[
+                                  OutlinedButton.icon(
+                                    onPressed: () async {
+                                      final opened = await openLocalFileInViewer(
+                                        selectedFile.filePath,
+                                      );
+                                      if (!opened && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Unable to open file in native viewer.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.open_in_new_rounded,
+                                      size: 17,
+                                    ),
+                                    label: const Text('Open'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
                                 OutlinedButton.icon(
                                   onPressed: uploadState.isUploading
                                       ? null

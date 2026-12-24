@@ -415,10 +415,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     required String label,
     String? hint,
     IconData? icon,
+    int maxLines = 1,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
+      maxLines: maxLines,
       validator: validator,
       decoration: InputDecoration(
         labelText: label,

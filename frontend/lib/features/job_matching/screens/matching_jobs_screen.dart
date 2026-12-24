@@ -184,6 +184,114 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
                 ),
                 const SizedBox(height: 14),
                 Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 170,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: filter.workMode ?? '',
+                        decoration: const InputDecoration(
+                          labelText: 'Work Mode',
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: '', child: Text('All Modes')),
+                          DropdownMenuItem(value: 'Remote', child: Text('Remote')),
+                          DropdownMenuItem(value: 'Hybrid', child: Text('Hybrid')),
+                          DropdownMenuItem(value: 'Onsite', child: Text('Onsite')),
+                        ],
+                        onChanged: (val) {
+                          ref
+                              .read(jobFilterProvider.notifier)
+                              .setWorkMode(val);
+                          ref.read(matchingJobsProvider.notifier).search();
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      width: 185,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: filter.experienceLevel ?? '',
+                        decoration: const InputDecoration(
+                          labelText: 'Experience Level',
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: '', child: Text('All Levels')),
+                          DropdownMenuItem(value: 'Entry', child: Text('Entry-Level')),
+                          DropdownMenuItem(value: 'Mid', child: Text('Mid-Level')),
+                          DropdownMenuItem(value: 'Senior', child: Text('Senior')),
+                        ],
+                        onChanged: (val) {
+                          ref
+                              .read(jobFilterProvider.notifier)
+                              .setExperienceLevel(val);
+                          ref.read(matchingJobsProvider.notifier).search();
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      width: 175,
+                      child: DropdownButtonFormField<double?>(
+                        isExpanded: true,
+                        initialValue: filter.minSalaryLpa,
+                        decoration: const InputDecoration(
+                          labelText: 'Min Salary (LPA)',
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: null, child: Text('Any Salary')),
+                          DropdownMenuItem(value: 5, child: Text('5+ LPA')),
+                          DropdownMenuItem(value: 10, child: Text('10+ LPA')),
+                          DropdownMenuItem(value: 15, child: Text('15+ LPA')),
+                          DropdownMenuItem(value: 20, child: Text('20+ LPA')),
+                        ],
+                        onChanged: (val) {
+                          ref
+                              .read(jobFilterProvider.notifier)
+                              .setMinSalaryLpa(val);
+                          ref.read(matchingJobsProvider.notifier).search();
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      width: 210,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: filter.sortBy,
+                        decoration: const InputDecoration(
+                          labelText: 'Sort By',
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'relevance',
+                            child: Text('Relevance'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'newest',
+                            child: Text('Posting Date (Newest)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'title',
+                            child: Text('Title (A-Z)'),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          if (val == null) return;
+                          ref.read(jobFilterProvider.notifier).setSortBy(val);
+                          ref.read(matchingJobsProvider.notifier).search();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -193,9 +301,23 @@ class _MatchingJobsScreenState extends ConsumerState<MatchingJobsScreen> {
                       icon: const Icon(Icons.filter_list_rounded, size: 18),
                       label: const Text('Search Jobs'),
                     ),
-                    if (filter.query.isNotEmpty ||
-                        filter.location.isNotEmpty ||
-                        filter.selectedSkills.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await ref
+                            .read(jobFilterProvider.notifier)
+                            .saveFiltersLocally();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Filter preferences saved locally.'),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                      label: const Text('Save Filters'),
+                    ),
+                    if (filter.hasAnyFilter)
                       TextButton(
                         onPressed: _clearFilters,
                         child: const Text('Clear Filters'),

@@ -14,6 +14,7 @@ class SelectedResumeFile {
     required this.extension,
     this.filePath,
     this.bytes,
+    this.selectedAt,
   });
 
   final String fileName;
@@ -21,6 +22,7 @@ class SelectedResumeFile {
   final String extension;
   final String? filePath;
   final Uint8List? bytes;
+  final DateTime? selectedAt;
 }
 
 /// UI state for resume selection, validation, and multipart upload progress.
@@ -162,6 +164,7 @@ class ResumeUploadNotifier extends Notifier<ResumeUploadState> {
         extension: result.extension,
         filePath: filePath,
         bytes: bytes,
+        selectedAt: DateTime.now(),
       ),
       clearValidationError: true,
       clearUploadError: true,

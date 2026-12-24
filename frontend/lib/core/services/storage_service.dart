@@ -96,6 +96,70 @@ class StorageService {
     }
   }
 
+  static const String localProfileKey = 'local_profile_v1';
+  static const String localProfileExtrasKey = 'local_profile_extras_v1';
+  static const String localSavedJobsKey = 'local_saved_jobs_v1';
+  static const String localJobFiltersKey = 'local_job_filters_v1';
+  static const String localApplyDraftsKey = 'local_apply_drafts_v1';
+
+  String? getString(String key) {
+    return _prefs?.getString(key) ?? _memoryFallback[key] as String?;
+  }
+
+  Future<void> setString(String key, String value) async {
+    if (_prefs != null) {
+      await _prefs.setString(key, value);
+    } else {
+      _memoryFallback[key] = value;
+    }
+  }
+
+  Future<void> removeKey(String key) async {
+    _memoryFallback.remove(key);
+    await _prefs?.remove(key);
+  }
+
+  Map<String, dynamic>? getJsonMap(String key) {
+    final raw = getString(key);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setJsonMap(String key, Map<String, dynamic> value) =>
+      setString(key, jsonEncode(value));
+
+  List<Map<String, dynamic>> getJsonList(String key) {
+    final raw = getString(key);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> setJsonList(String key, List<Map<String, dynamic>> value) =>
+      setString(key, jsonEncode(value));
+
+  Future<void> clearLocalCache() async {
+    for (final key in [
+      localProfileKey,
+      localProfileExtrasKey,
+      localSavedJobsKey,
+      localJobFiltersKey,
+      localApplyDraftsKey,
+    ]) {
+      await removeKey(key);
+    }
+  }
+
   Future<void> clearSession() async {
     await _removeSessionValue(AppConstants.tokenKey);
     await _removeSessionValue(AppConstants.refreshTokenKey);

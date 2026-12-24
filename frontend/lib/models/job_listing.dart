@@ -22,6 +22,16 @@ class JobListing {
     this.experienceLevel,
     this.salaryMin,
     this.salaryMax,
+    this.moderationStatus,
+    this.expiresAt,
+    this.relevanceScore,
+    this.recommendationReason,
+    this.applicationCount,
+    this.trendingPeriodDays,
+    this.companyIndustry,
+    this.companyHeadquarters,
+    this.companySummary,
+    this.eligibility,
   });
 
   final String id;
@@ -45,6 +55,16 @@ class JobListing {
   final String? experienceLevel;
   final double? salaryMin;
   final double? salaryMax;
+  final String? moderationStatus;
+  final DateTime? expiresAt;
+  final int? relevanceScore;
+  final String? recommendationReason;
+  final int? applicationCount;
+  final int? trendingPeriodDays;
+  final String? companyIndustry;
+  final String? companyHeadquarters;
+  final String? companySummary;
+  final String? eligibility;
 
   factory JobListing.fromJson(Map<String, dynamic> json) {
     final minimum = (json['salaryMin'] as num?)?.toDouble();
@@ -89,8 +109,54 @@ class JobListing {
       experienceLevel: json['experienceLevel']?.toString(),
       salaryMin: minimum,
       salaryMax: maximum,
+      moderationStatus: json['moderationStatus']?.toString(),
+      expiresAt: json['expiresAt'] == null
+          ? null
+          : DateTime.tryParse(json['expiresAt'].toString()),
+      relevanceScore: (json['relevanceScore'] as num?)?.toInt(),
+      recommendationReason: json['reason']?.toString(),
+      applicationCount: (json['applicationCount'] as num?)?.toInt(),
+      trendingPeriodDays: (json['periodDays'] as num?)?.toInt(),
+      companyIndustry: json['companyIndustry']?.toString(),
+      companyHeadquarters: json['companyHeadquarters']?.toString(),
+      companySummary: json['companySummary']?.toString(),
+      eligibility: json['eligibility']?.toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'companyName': companyName,
+    'companyLogoUrl': companyLogoUrl,
+    'location': location,
+    'jobType': jobType,
+    'workMode': workMode,
+    'salaryRange': salaryRange,
+    'description': description,
+    'requiredSkills': requiredSkills,
+    'matchedSkills': matchedSkills,
+    'missingSkills': missingSkills,
+    'matchPercentage': matchPercentage,
+    'postedAt': postedAt?.toIso8601String(),
+    'isSaved': isSaved,
+    'isApplied': isApplied,
+    'applicationStatus': applicationStatus,
+    'status': status,
+    'experienceLevel': experienceLevel,
+    'salaryMin': salaryMin,
+    'salaryMax': salaryMax,
+    'moderationStatus': moderationStatus,
+    'expiresAt': expiresAt?.toIso8601String(),
+    'relevanceScore': relevanceScore,
+    'recommendationReason': recommendationReason,
+    'applicationCount': applicationCount,
+    'trendingPeriodDays': trendingPeriodDays,
+    'companyIndustry': companyIndustry,
+    'companyHeadquarters': companyHeadquarters,
+    'companySummary': companySummary,
+    'eligibility': eligibility,
+  };
 
   JobListing copyWith({
     bool? isSaved,
@@ -119,38 +185,18 @@ class JobListing {
       experienceLevel: experienceLevel,
       salaryMin: salaryMin,
       salaryMax: salaryMax,
+      moderationStatus: moderationStatus,
+      expiresAt: expiresAt,
+      relevanceScore: relevanceScore,
+      recommendationReason: recommendationReason,
+      applicationCount: applicationCount,
+      trendingPeriodDays: trendingPeriodDays,
+      companyIndustry: companyIndustry,
+      companyHeadquarters: companyHeadquarters,
+      companySummary: companySummary,
+      eligibility: eligibility,
     );
   }
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'title': title,
-    'companyName': companyName,
-    if (companyLogoUrl != null) 'companyLogoUrl': companyLogoUrl,
-    'location': location,
-    'jobType': jobType,
-    'workMode': workMode,
-    if (salaryRange != null) 'salaryRange': salaryRange,
-    'description': description,
-    'requiredSkills': requiredSkills,
-    'matchedSkills': matchedSkills,
-    'missingSkills': missingSkills,
-    'matchPercentage': matchPercentage,
-    if (postedAt != null) 'postedAt': postedAt!.toIso8601String(),
-    'isSaved': isSaved,
-    'isApplied': isApplied,
-    if (applicationStatus != null) 'applicationStatus': applicationStatus,
-    if (status != null) 'status': status,
-    if (experienceLevel != null) 'experienceLevel': experienceLevel,
-    if (salaryMin != null) 'salaryMin': salaryMin,
-    if (salaryMax != null) 'salaryMax': salaryMax,
-    if (moderationStatus != null) 'moderationStatus': moderationStatus,
-    if (expiresAt != null) 'expiresAt': expiresAt!.toIso8601String(),
-    if (relevanceScore != null) 'relevanceScore': relevanceScore,
-    if (recommendationReason != null) 'reason': recommendationReason,
-    if (applicationCount != null) 'applicationCount': applicationCount,
-    if (trendingPeriodDays != null) 'periodDays': trendingPeriodDays,
-  };
 
   static List<String> _parseSkills(dynamic value) {
     if (value is List) {
