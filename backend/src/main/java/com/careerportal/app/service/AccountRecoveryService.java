@@ -30,8 +30,6 @@ public class AccountRecoveryService {
     private static final int RESEND_COOLDOWN_SECONDS = 60;
     private static final int RESET_TOKEN_LIFETIME_MINUTES = 10;
     private static final Duration RATE_WINDOW = Duration.ofHours(1);
-    private static final String GENERIC_VERIFICATION_MESSAGE =
-            "If the account needs verification and is eligible, a code will be sent.";
     private static final String GENERIC_RESET_MESSAGE =
             "If the email address is registered and eligible, a password reset code will be sent.";
 
@@ -53,47 +51,6 @@ public class AccountRecoveryService {
         this.passwordEncoder = passwordEncoder;
         this.authEmailService = authEmailService;
         this.clock = clock;
-    }
-
-    @Transactional
-    public void issueEmailVerification(User user) {
-        issueChallenge(user, AuthChallengePurpose.EMAIL_VERIFICATION, false);
-    }
-
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public ApiMessageResponse verifyEmail(String email, String otp) {
-        try {
-            User user = getLockedUser(email);
-            if (user.isEmailVerified()) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT, "Email address is already verified.");
-            }
-            AuthChallenge challenge = latestChallenge(user, AuthChallengePurpose.EMAIL_VERIFICATION);
-            verifyOtp(challenge, otp);
-            challenge.setUsedAt(now());
-            user.setEmailVerified(true);
-            challengeRepository.save(challenge);
-            userRepository.save(user);
-            return new ApiMessageResponse("Email verified successfully. You can now sign in.");
-        } catch (ResponseStatusException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Incorrect or expired verification code.");
-        }
-    }
-
-    @Transactional
-    public ApiMessageResponse resendEmailVerification(String email) {
-        User user = userRepository.findByEmailForUpdate(normalizeEmail(email)).orElse(null);
-        if (user != null && !user.isEmailVerified()) {
-            try {
-                issueResendChallenge(user, AuthChallengePurpose.EMAIL_VERIFICATION, true);
-            } catch (ResponseStatusException exception) {
-                if (exception.getStatusCode() != HttpStatus.TOO_MANY_REQUESTS) {
-                    throw exception;
-                }
-            }
-        }
-        return new ApiMessageResponse(GENERIC_VERIFICATION_MESSAGE);
     }
 
     @Transactional
@@ -258,8 +215,7 @@ public class AccountRecoveryService {
         challenge.setResend(resend);
         challengeRepository.save(challenge);
         try {
-            authEmailService.sendOtp(
-                    user.getEmail(), otp, purpose == AuthChallengePurpose.PASSWORD_RESET);
+            authEmailService.sendPasswordResetOtp(user.getEmail(), otp);
         } catch (ResponseStatusException exception) {
             if (!suppressDeliveryFailure) {
                 throw exception;

@@ -23,8 +23,6 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             "/api/auth/login", 30,
             "/api/auth/register", 15,
             "/api/auth/refresh", 60,
-            "/api/auth/verify-email", 20,
-            "/api/auth/resend-verification-otp", 10,
             "/api/auth/forgot-password", 10,
             "/api/auth/verify-reset-otp", 20,
             "/api/auth/resend-reset-otp", 10,

@@ -93,14 +93,14 @@ Map<String, dynamic> _authPayload() => {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('registration starts verification without creating a session', () async {
+  test('registration submits a valid email without creating a session', () async {
     final requests = <RequestOptions>[];
     final harness = await _createHarness((options) async {
       requests.add(options);
       return options.uri.path.endsWith('/register')
           ? _jsonResponse({
               'message':
-                  'Registration successful. Verify your email to continue.',
+                  'Registration successful. You can now sign in.',
               'token': null,
               'user': {
                 'id': 42,
@@ -112,31 +112,20 @@ void main() {
           : _jsonResponse(_authPayload());
     });
 
-    final login = await harness.repository.login(
-      email: 'alex@example.com',
-      password: 'password',
-    );
     await harness.repository.register(
       fullName: 'Alex Candidate',
       email: 'alex@example.com',
       password: 'password',
     );
 
-    expect(login.isAuthenticated, isTrue);
-    expect(requests[0].method, 'POST');
-    expect(requests[0].uri.path, '/api${ApiEndpoints.login}');
-    expect(_decodeBody(requests[0].data), {
-      'email': 'alex@example.com',
-      'password': 'password',
-    });
-    expect(requests[1].method, 'POST');
-    expect(requests[1].uri.path, '/api${ApiEndpoints.register}');
-    expect(_decodeBody(requests[1].data), {
+    expect(requests.single.method, 'POST');
+    expect(requests.single.uri.path, '/api${ApiEndpoints.register}');
+    expect(_decodeBody(requests.single.data), {
       'name': 'Alex Candidate',
       'email': 'alex@example.com',
       'password': 'password',
     });
-    expect(await harness.storage.getToken(), 'issued-token');
+    expect(await harness.storage.getToken(), isNull);
   });
 
   test('recovery actions use the connected public auth endpoints', () async {
@@ -152,11 +141,6 @@ void main() {
       return _jsonResponse({'message': 'Request accepted.'});
     });
 
-    await harness.repository.verifyEmail(
-      email: 'alex@example.com',
-      otp: '123456',
-    );
-    await harness.repository.resendVerificationOtp(email: 'alex@example.com');
     await harness.repository.forgotPassword(email: 'alex@example.com');
     final resetToken = await harness.repository.verifyPasswordResetOtp(
       email: 'alex@example.com',
@@ -170,17 +154,11 @@ void main() {
 
     expect(resetToken, '7.secret');
     expect(requests.map((request) => request.uri.path).toList(), [
-      '/api${ApiEndpoints.verifyEmail}',
-      '/api${ApiEndpoints.resendVerificationOtp}',
       '/api${ApiEndpoints.forgotPassword}',
       '/api${ApiEndpoints.verifyResetOtp}',
       '/api${ApiEndpoints.resendResetOtp}',
       '/api${ApiEndpoints.resetPassword}',
     ]);
-    expect(_decodeBody(requests.first.data), {
-      'email': 'alex@example.com',
-      'otp': '123456',
-    });
     expect(_decodeBody(requests.last.data), {
       'resetToken': '7.secret',
       'newPassword': 'new-password',
@@ -193,7 +171,7 @@ void main() {
     () async {
       final harness = await _createHarness(
         (options) async => _jsonResponse({
-          'message': 'Registration successful. Verify your email to continue.',
+          'message': 'Registration successful. You can now sign in.',
           'token': null,
           'user': {
             'id': 42,
@@ -233,10 +211,7 @@ void main() {
       );
 
       await expectLater(
-        harness.repository.verifyEmail(
-          email: 'alex@example.com',
-          otp: '123456',
-        ),
+        harness.repository.forgotPassword(email: 'alex@example.com'),
         throwsA(
           isA<ApiException>()
               .having((error) => error.statusCode, 'statusCode', entry.key)
@@ -514,7 +489,7 @@ void main() {
     expect(find.text('Send recovery code'), findsOneWidget);
   });
 
-  testWidgets('registration verification returns the user to login', (
+  testWidgets('registration returns the user to login immediately', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -524,7 +499,7 @@ void main() {
     final harness = await _createHarness((options) async {
       if (options.uri.path.endsWith('/register')) {
         return _jsonResponse({
-          'message': 'Registration successful. Verify your email to continue.',
+          'message': 'Registration successful. You can now sign in.',
           'token': null,
           'user': {
             'id': 42,
@@ -534,9 +509,6 @@ void main() {
           },
         });
       }
-      if (options.uri.path.endsWith('/verify-email')) {
-        return _jsonResponse({'message': 'Email verified successfully.'});
-      }
       return _jsonResponse(_authPayload());
     });
     final router = GoRouter(
@@ -545,18 +517,11 @@ void main() {
         GoRoute(
           path: AppRoutes.auth,
           builder: (context, state) => AuthScreen(
-            successMessage: state.uri.queryParameters['verified'] == 'true'
-                ? 'Email verified. You can now sign in.'
+            successMessage: state.uri.queryParameters['registered'] == 'true'
+                ? 'Registration successful. You can now sign in.'
                 : null,
             completeProfileAfterLogin:
                 state.uri.queryParameters['completeProfile'] == 'true',
-          ),
-        ),
-        GoRoute(
-          path: AppRoutes.verifyEmail,
-          builder: (context, state) => OtpVerificationScreen(
-            email: state.extra as String,
-            isPasswordReset: false,
           ),
         ),
         GoRoute(
@@ -598,14 +563,9 @@ void main() {
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Check your inbox'), findsOneWidget);
-    expect(await harness.storage.getToken(), isNull);
-    await tester.enterText(find.byType(TextFormField).last, '123456');
-    await tester.tap(find.widgetWithText(FilledButton, 'Verify email'));
-    await tester.pumpAndSettle();
-
     expect(find.text('Sign In to Portal'), findsOneWidget);
-    expect(find.text('Email verified. You can now sign in.'), findsOneWidget);
+    expect(find.text('Registration successful. You can now sign in.'), findsOneWidget);
+    expect(await harness.storage.getToken(), isNull);
     await tester.enterText(
       find.byType(TextFormField).at(0),
       'alex@example.com',
@@ -668,7 +628,6 @@ void main() {
           path: AppRoutes.verifyResetOtp,
           builder: (context, state) => OtpVerificationScreen(
             email: state.extra as String,
-            isPasswordReset: true,
           ),
         ),
         GoRoute(

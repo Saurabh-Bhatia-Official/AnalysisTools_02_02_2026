@@ -12,11 +12,9 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
   const OtpVerificationScreen({
     super.key,
     required this.email,
-    required this.isPasswordReset,
   });
 
   final String email;
-  final bool isPasswordReset;
 
   @override
   ConsumerState<OtpVerificationScreen> createState() =>
@@ -68,21 +66,11 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
     try {
       final repository = ref.read(authRepositoryProvider);
-      if (widget.isPasswordReset) {
-        final resetToken = await repository.verifyPasswordResetOtp(
-          email: widget.email,
-          otp: _otpController.text,
-        );
-        if (mounted) context.push(AppRoutes.newPassword, extra: resetToken);
-      } else {
-        await repository.verifyEmail(
-          email: widget.email,
-          otp: _otpController.text,
-        );
-        if (mounted) {
-          context.go('${AppRoutes.auth}?verified=true&completeProfile=true');
-        }
-      }
+      final resetToken = await repository.verifyPasswordResetOtp(
+        email: widget.email,
+        otp: _otpController.text,
+      );
+      if (mounted) context.push(AppRoutes.newPassword, extra: resetToken);
     } catch (error) {
       if (mounted) setState(() => _errorMessage = error.toString());
     } finally {
@@ -98,16 +86,12 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
     try {
       final repository = ref.read(authRepositoryProvider);
-      if (widget.isPasswordReset) {
-        await repository.resendPasswordResetOtp(email: widget.email);
-      } else {
-        await repository.resendVerificationOtp(email: widget.email);
-      }
+      await repository.resendPasswordResetOtp(email: widget.email);
       if (mounted) {
         _otpController.clear();
         _startCountdown();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('A new code has been requested.')),
+          const SnackBar(content: Text('A new recovery code has been requested.')),
         );
       }
     } catch (error) {
@@ -119,9 +103,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isReset = widget.isPasswordReset;
     return Scaffold(
-      appBar: AppBar(title: Text(isReset ? 'Reset code' : 'Verify email')),
+      appBar: AppBar(title: const Text('Reset code')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -136,23 +119,17 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Icon(
-                        isReset
-                            ? Icons.password_rounded
-                            : Icons.mark_email_read_outlined,
+                        Icons.password_rounded,
                         size: 42,
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        isReset
-                            ? 'Enter your recovery code'
-                            : 'Check your inbox',
+                        'Enter your recovery code',
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        isReset
-                            ? 'If a code was sent to ${widget.email}, enter it below.'
-                            : 'We sent a 6-digit code to ${widget.email}.',
+                        'If a code was sent to ${widget.email}, enter it below.',
                       ),
                       const SizedBox(height: 22),
                       TextFormField(
@@ -201,7 +178,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Text(isReset ? 'Verify code' : 'Verify email'),
+                            : const Text('Verify code'),
                       ),
                       const SizedBox(height: 10),
                       TextButton(

@@ -85,7 +85,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final canAccess = session?.canAccessPortal ?? false;
       final onAuth = state.matchedLocation == AppRoutes.auth;
       final isPublicAuthFlow = {
-        AppRoutes.verifyEmail,
         AppRoutes.forgotPassword,
         AppRoutes.verifyResetOtp,
         AppRoutes.newPassword,
@@ -129,15 +128,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.auth,
         pageBuilder: (context, state) {
-          final verified = state.uri.queryParameters['verified'] == 'true';
+          final registered = state.uri.queryParameters['registered'] == 'true';
           final reset = state.uri.queryParameters['reset'] == 'true';
           final completeProfile =
               state.uri.queryParameters['completeProfile'] == 'true';
           return _buildTransitionPage(
             state: state,
             child: AuthScreen(
-              successMessage: verified
-                  ? 'Email verified. You can now sign in.'
+              successMessage: registered
+                  ? 'Registration successful. You can now sign in.'
                   : reset
                   ? 'Password reset. Sign in with your new password.'
                   : null,
@@ -145,16 +144,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
-      ),
-      GoRoute(
-        path: AppRoutes.verifyEmail,
-        pageBuilder: (context, state) => _buildTransitionPage(
-          state: state,
-          child: OtpVerificationScreen(
-            email: state.extra is String ? state.extra! as String : '',
-            isPasswordReset: false,
-          ),
-        ),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
@@ -171,7 +160,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           state: state,
           child: OtpVerificationScreen(
             email: state.extra is String ? state.extra! as String : '',
-            isPasswordReset: true,
           ),
         ),
       ),

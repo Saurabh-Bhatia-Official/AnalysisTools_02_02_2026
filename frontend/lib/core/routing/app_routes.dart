@@ -1,7 +1,6 @@
 /// Named route path constants for GoRouter navigation.
 abstract final class AppRoutes {
   static const String auth = '/auth';
-  static const String verifyEmail = '/verify-email';
   static const String forgotPassword = '/forgot-password';
   static const String verifyResetOtp = '/verify-reset-otp';
   static const String newPassword = '/new-password';

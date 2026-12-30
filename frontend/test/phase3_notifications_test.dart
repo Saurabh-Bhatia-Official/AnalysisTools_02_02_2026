@@ -82,10 +82,6 @@ void main() {
         if (request.path == '/notifications/unread-count') {
           return _json({'unreadCount': isRead ? 0 : 1});
         }
-        if (request.path == '/notifications/devices' &&
-            request.method == 'GET') {
-          return _json([]);
-        }
         if (request.path == '/notifications' && request.method == 'GET') {
           return _json({
             'items': [

@@ -10,11 +10,10 @@ public record UserPreferencesDto(
         boolean emailAlerts,
         boolean jobMatchAlerts,
         boolean weeklyDigest,
-        boolean pushEnabled,
         LocalDateTime updatedAt) {
 
     public static UserPreferencesDto defaults() {
-        return new UserPreferencesDto(true, false, true, true, true, false, true, null);
+        return new UserPreferencesDto(true, false, true, true, true, false, null);
     }
 
     public static UserPreferencesDto from(UserPreferences prefs) {
@@ -25,7 +24,6 @@ public record UserPreferencesDto(
                 prefs.isEmailAlerts(),
                 prefs.isJobMatchAlerts(),
                 prefs.isWeeklyDigest(),
-                prefs.isPushEnabled(),
                 prefs.getUpdatedAt());
     }
 }

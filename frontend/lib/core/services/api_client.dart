@@ -70,8 +70,6 @@ class ApiClient {
               request.path.endsWith('/auth/login') ||
               request.path.endsWith('/auth/register') ||
               request.path.endsWith('/auth/logout') ||
-              request.path.endsWith('/auth/verify-email') ||
-              request.path.endsWith('/auth/resend-verification-otp') ||
               request.path.endsWith('/auth/forgot-password') ||
               request.path.endsWith('/auth/verify-reset-otp') ||
               request.path.endsWith('/auth/resend-reset-otp') ||

@@ -144,7 +144,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
 
     if (creatingAccount) {
-      context.push(AppRoutes.verifyEmail, extra: _emailController.text.trim());
+      context.go('${AppRoutes.auth}?registered=true&completeProfile=true');
     } else {
       final role = ref.read(authProvider).value?.user?.role;
       final destination = role == 'ADMIN'

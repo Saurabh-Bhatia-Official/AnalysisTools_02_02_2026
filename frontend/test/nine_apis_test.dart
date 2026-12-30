@@ -9,7 +9,6 @@ import 'package:frontend/models/dashboard_stats.dart';
 import 'package:frontend/models/endorsement.dart';
 import 'package:frontend/models/recruiter_profile.dart';
 import 'package:frontend/models/user_preferences.dart';
-import 'package:frontend/repositories/notification_repository.dart';
 import 'package:frontend/repositories/platform_extensions_repository.dart';
 import 'package:frontend/repositories/resume_repository.dart';
 
@@ -50,7 +49,7 @@ void main() {
   test('PlatformExtensionsRepository calls preferences, endorsements, recruiter, and AI models', () async {
     final adapter = _CaptureAdapter((req) {
       if (req.path == '/preferences') {
-        return _json({'profilePublic': false, 'showEmail': false, 'allowEndorsements': true, 'emailAlerts': false, 'jobMatchAlerts': true, 'weeklyDigest': true, 'pushEnabled': false});
+        return _json({'profilePublic': false, 'showEmail': false, 'allowEndorsements': true, 'emailAlerts': false, 'jobMatchAlerts': true, 'weeklyDigest': true});
       }
       if (req.path == '/endorsements') {
         return _json({'id': 5, 'candidateId': 2, 'candidateName': 'Cand', 'authorId': 3, 'authorName': 'Peer', 'authorRole': 'CANDIDATE', 'skill': 'Flutter', 'comment': 'Great!'});
@@ -113,13 +112,7 @@ void main() {
     expect((await repo.fetchResumeVersions('9')).single.versionNumber, 2);
   });
 
-  test('NotificationRepository fetches dispatch status and DashboardStats maps recruiters/companies', () async {
-    final adapter = _CaptureAdapter((req) => _json({'emailConfigured': false, 'pushConfigured': false}));
-    final notifRepo = NotificationRepository(_client(adapter));
-    final status = await notifRepo.fetchDispatchStatus();
-    expect(status['emailConfigured'], isFalse);
-    expect(status['pushConfigured'], isFalse);
-
+  test('DashboardStats maps recruiters and companies', () async {
     final stats = DashboardStats.fromJson({
       'totalUsers': 5,
       'totalRecruiters': 2,

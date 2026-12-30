@@ -52,12 +52,3 @@ final aiModelsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
   if (session == null || !session.isAuthenticated) return const [];
   return ref.read(platformExtensionsRepositoryProvider).fetchAiModels();
 });
-
-final notificationDispatchStatusProvider =
-    FutureProvider<Map<String, dynamic>>((ref) {
-      final session = ref.watch(authProvider).value;
-      if (session == null || !session.isAuthenticated) {
-        return const {'emailConfigured': false, 'pushConfigured': false};
-      }
-      return ref.read(notificationRepositoryProvider).fetchDispatchStatus();
-    });

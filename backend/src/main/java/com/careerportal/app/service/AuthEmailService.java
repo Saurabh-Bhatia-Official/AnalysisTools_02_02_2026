@@ -34,51 +34,28 @@ public class AuthEmailService {
                 && StringUtils.hasText(fromAddress);
     }
 
-    public void sendOtp(String recipient, String otp, boolean passwordReset) {
+    public void sendPasswordResetOtp(String recipient, String otp) {
         if (!isConfigured()) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Email delivery is not configured.");
         }
 
-        String purpose = passwordReset ? "password reset" : "email verification";
-        String subject = passwordReset
-                ? "Career Portal password reset code"
-                : "Verify your Career Portal email";
-        String message = "Your " + purpose + " code is " + otp
+        String message = "Your password reset code is " + otp
                 + ". It expires in 5 minutes. If you did not request this, you can ignore this email.";
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
             helper.setFrom(fromAddress);
             helper.setTo(recipient);
-            helper.setSubject(subject);
+            helper.setSubject("Career Portal password reset code");
             helper.setText(message, false);
             mailSender.send(mimeMessage);
         } catch (MailException | MessagingException exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "The verification email could not be delivered.");
+                    "The password reset email could not be delivered.");
         }
     }
 
-    public void sendNotificationEmail(String recipient, String subject, String text) {
-        if (mailSender == null || !StringUtils.hasText(mailHost)
-                || !StringUtils.hasText(fromAddress)) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Email delivery is not configured.");
-        }
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(fromAddress);
-            helper.setTo(recipient);
-            helper.setSubject(subject);
-            helper.setText(text, false);
-            mailSender.send(message);
-        } catch (MailException | MessagingException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "The notification email could not be delivered.");
-        }
-    }
 }

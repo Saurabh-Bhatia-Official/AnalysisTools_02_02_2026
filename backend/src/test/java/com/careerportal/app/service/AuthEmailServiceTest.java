@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
 class AuthEmailServiceTest {
 
     @Test
-    void sendsOtpEmailWithConfiguredSenderAndPurpose() throws Exception {
+    void sendsPasswordResetOtpEmailWithConfiguredSender() throws Exception {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         MimeMessage mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
         ObjectProvider<JavaMailSender> senderProvider = providerFor(mailSender);
@@ -31,7 +31,7 @@ class AuthEmailServiceTest {
         AuthEmailService service = new AuthEmailService(
                 senderProvider, "smtp.gmail.com", "sender@example.com");
 
-        service.sendOtp("candidate@example.com", "042917", true);
+        service.sendPasswordResetOtp("candidate@example.com", "042917");
 
         verify(mailSender).send(mimeMessage);
         assertEquals("candidate@example.com", mimeMessage.getAllRecipients()[0].toString());
@@ -48,7 +48,7 @@ class AuthEmailServiceTest {
 
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
-                () -> service.sendOtp("candidate@example.com", "042917", false));
+                () -> service.sendPasswordResetOtp("candidate@example.com", "042917"));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
         verify(mailSender, never()).send(any(MimeMessage.class));

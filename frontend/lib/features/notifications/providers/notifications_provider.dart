@@ -10,14 +10,6 @@ final unreadNotificationCountProvider = FutureProvider<int>((ref) {
   return ref.watch(notificationRepositoryProvider).unreadCount();
 });
 
-final registeredDevicesProvider = FutureProvider<List<Map<String, dynamic>>>((
-  ref,
-) {
-  final session = ref.watch(authProvider).value;
-  if (session == null || !session.isAuthenticated) return const [];
-  return ref.watch(notificationRepositoryProvider).fetchDevices();
-});
-
 class NotificationCenterNotifier extends AsyncNotifier<NotificationPage> {
   static const _pageSize = 20;
 

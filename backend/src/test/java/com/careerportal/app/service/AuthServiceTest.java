@@ -9,21 +9,19 @@ import com.careerportal.app.repository.UserRepository;
 import com.careerportal.app.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
+import org.mockito.ArgumentCaptor;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -41,7 +39,6 @@ class AuthServiceTest {
     private AuthenticationManager authenticationManager;
     private UserDetailsService userDetailsService;
     private JwtService jwtService;
-    private AccountRecoveryService recoveryService;
     private LoginSessionService loginSessionService;
     private LoginAttemptService loginAttemptService;
     private AuthService authService;
@@ -53,7 +50,6 @@ class AuthServiceTest {
         authenticationManager = mock(AuthenticationManager.class);
         userDetailsService = mock(UserDetailsService.class);
         jwtService = mock(JwtService.class);
-        recoveryService = mock(AccountRecoveryService.class);
         loginSessionService = mock(LoginSessionService.class);
         loginAttemptService = mock(LoginAttemptService.class);
         authService = new AuthService(
@@ -62,13 +58,12 @@ class AuthServiceTest {
                 authenticationManager,
                 userDetailsService,
                 jwtService,
-                recoveryService,
                 loginSessionService,
                 loginAttemptService);
     }
 
     @Test
-    void registerCreatesUnverifiedAccountAndStartsEmailChallengeWithoutJwt() {
+    void registerCreatesUnverifiedAccountWithoutEmailChallengeOrJwt() {
         when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User saved = invocation.getArgument(0);
@@ -84,31 +79,17 @@ class AuthServiceTest {
 
         assertNull(response.getToken());
         assertEquals(EMAIL, response.getUser().getEmail());
-        assertTrue(response.getMessage().contains("Verify your email"));
-        verify(recoveryService).issueEmailVerification(any(User.class));
-        verify(userRepository).save(any(User.class));
+        assertTrue(response.getMessage().contains("You can now sign in"));
+        ArgumentCaptor<User> savedUser = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(savedUser.capture());
+        assertFalse(savedUser.getValue().isEmailVerified());
         verify(userDetailsService, never()).loadUserByUsername(any());
         verify(jwtService, never()).generateToken(any(UserDetails.class), anyInt());
     }
 
     @Test
-    void loginRefusesPasswordCorrectUnverifiedUser() {
+    void unverifiedEmailDoesNotBlockLoginAndUserReceivesJwtResponse() {
         User user = user(false);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        LoginRequest request = new LoginRequest();
-        request.setEmail(EMAIL);
-        request.setPassword("candidate-password");
-
-        ResponseStatusException error = assertThrows(
-                ResponseStatusException.class, () -> authService.login(request));
-
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
-        verify(jwtService, never()).generateToken(any(UserDetails.class), anyInt());
-    }
-
-    @Test
-    void verifiedUserCanStillLogInAndReceivesExistingJwtResponse() {
-        User user = user(true);
         UserDetails details = org.springframework.security.core.userdetails.User
                 .withUsername(EMAIL)
                 .password(user.getPassword())

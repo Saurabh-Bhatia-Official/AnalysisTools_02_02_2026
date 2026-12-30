@@ -102,12 +102,6 @@ class AuthNotifier extends AsyncNotifier<AuthSession> {
   }
 
   Future<void> logout() async {
-    // Best-effort device push token removal before invalidating the session.
-    try {
-      await ref.read(pushRegistrationServiceProvider).unregisterCurrentDevice();
-    } catch (_) {
-      // Logout must still succeed if push is unavailable or unconfigured.
-    }
     await ref.read(authRepositoryProvider).logout();
     ref.read(authLockoutUntilProvider.notifier).clear();
     state = const AsyncValue.data(AuthSession());

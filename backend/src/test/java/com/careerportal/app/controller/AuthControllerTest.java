@@ -182,18 +182,6 @@ class AuthControllerTest {
     }
 
     @Test
-    void emailVerificationEndpointIsPublicAndReturnsMessage() throws Exception {
-        when(accountRecoveryService.verifyEmail(EMAIL, "123456"))
-                .thenReturn(new ApiMessageResponse("Email verified successfully."));
-
-        mockMvc.perform(post("/api/auth/verify-email")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"candidate@example.com\",\"otp\":\"123456\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Email verified successfully."));
-    }
-
-    @Test
     void passwordRecoveryEndpointsArePublicAndValidateTheirPayloads() throws Exception {
         when(accountRecoveryService.requestPasswordReset(EMAIL))
                 .thenReturn(new ApiMessageResponse("If the email address is registered, a password reset code has been sent."));

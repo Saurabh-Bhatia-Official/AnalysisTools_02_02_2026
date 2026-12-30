@@ -11,7 +11,6 @@ import 'job_repository.dart';
 import 'job_alert_repository.dart';
 import 'notification_repository.dart';
 import 'platform_extensions_repository.dart';
-import '../core/services/push_registration_service.dart';
 import 'profile_repository.dart';
 import 'progress_repository.dart';
 import 'resume_repository.dart';
@@ -71,10 +70,6 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => NotificationRepository(ref.watch(apiClientProvider)),
-);
-
-final pushRegistrationServiceProvider = Provider<PushRegistrationService>(
-  (ref) => PushRegistrationService(ref.watch(notificationRepositoryProvider)),
 );
 
 final jobAlertRepositoryProvider = Provider<JobAlertRepository>(

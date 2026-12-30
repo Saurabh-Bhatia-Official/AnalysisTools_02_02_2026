@@ -43,22 +43,7 @@ public class UserPreferencesService {
         entity.setEmailAlerts(request.emailAlerts());
         entity.setJobMatchAlerts(request.jobMatchAlerts());
         entity.setWeeklyDigest(request.weeklyDigest());
-        entity.setPushEnabled(request.pushEnabled());
         return UserPreferencesDto.from(preferences.save(entity));
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isEmailAlertsEnabled(Long userId) {
-        return preferences.findByUserId(userId)
-                .map(UserPreferences::isEmailAlerts)
-                .orElse(true);
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isPushEnabled(Long userId) {
-        return preferences.findByUserId(userId)
-                .map(UserPreferences::isPushEnabled)
-                .orElse(true);
     }
 
     private User requireUser(String email) {

@@ -17,26 +17,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class NotificationService {
     private final NotificationRepository notifications;
     private final UserRepository users;
-    private final NotificationDispatchService dispatchService;
-
-    @Autowired
-    public NotificationService(NotificationRepository notifications, UserRepository users,
-            NotificationDispatchService dispatchService) {
-        this.notifications = notifications;
-        this.users = users;
-        this.dispatchService = dispatchService;
-    }
-
     public NotificationService(NotificationRepository notifications, UserRepository users) {
         this.notifications = notifications;
         this.users = users;
-        this.dispatchService = null;
     }
 
     @Transactional(readOnly = true)
@@ -88,18 +76,16 @@ public class NotificationService {
                 "Application status updated", "Your application for " + application.getJob().getTitle()
                         + " changed to " + history.getNewStatus().name() + ".",
                 "APPLICATION", application.getId(), key);
-        Notification saved = notifications.save(notification);
-        if (dispatchService != null) dispatchService.queue(saved);
+        notifications.save(notification);
     }
 
     @Transactional
     public void jobMatched(User candidate, Job job) {
         String key = "job-alert:" + candidate.getId() + ":" + job.getId();
         if (notifications.existsByDeduplicationKey(key)) return;
-        Notification saved = notifications.save(base(candidate, NotificationType.JOB_ALERT, "New job matches your alert",
+        notifications.save(base(candidate, NotificationType.JOB_ALERT, "New job matches your alert",
                 job.getTitle() + " at " + job.getCompanyName() + " matches your saved job alert.",
                 "JOB", job.getId(), key));
-        if (dispatchService != null) dispatchService.queue(saved);
     }
 
     private Notification base(User user, NotificationType type, String title, String message,

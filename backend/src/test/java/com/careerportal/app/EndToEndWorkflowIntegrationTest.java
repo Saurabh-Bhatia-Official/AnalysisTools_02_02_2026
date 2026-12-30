@@ -5,7 +5,6 @@ import com.careerportal.app.model.Role;
 import com.careerportal.app.model.SavedJob;
 import com.careerportal.app.model.User;
 import com.careerportal.app.repository.JobRepository;
-import com.careerportal.app.repository.NotificationDeliveryRepository;
 import com.careerportal.app.repository.SavedJobRepository;
 import com.careerportal.app.repository.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,7 +26,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -47,7 +45,6 @@ class EndToEndWorkflowIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
-    @Autowired private NotificationDeliveryRepository deliveryRepository;
     @Autowired private SavedJobRepository savedJobRepository;
     @Autowired private JobRepository jobRepository;
 
@@ -64,7 +61,6 @@ class EndToEndWorkflowIntegrationTest {
         registry.add("jwt.secret", () -> TEST_JWT_SECRET);
         registry.add("app.encryption.secret", () -> TEST_ENCRYPTION_SECRET);
         registry.add("app.auth.login.max-failed-attempts", () -> "3");
-        registry.add("app.notifications.dispatch-delay-ms", () -> "3600000");
     }
 
     @Test
@@ -207,7 +203,7 @@ class EndToEndWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SHORTLISTED"));
 
-        // Candidate notifications, device registration & token unregister, read state.
+        // Candidate notifications and read state.
         MvcResult notifRes = mockMvc.perform(get("/api/notifications")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken))
                 .andExpect(status().isOk())
@@ -215,23 +211,11 @@ class EndToEndWorkflowIntegrationTest {
         JsonNode notifPage = objectMapper.readTree(notifRes.getResponse().getContentAsString());
         assertTrue(notifPage.get("items").size() >= 2);
         long firstNotifId = notifPage.get("items").get(0).get("id").asLong();
-        assertFalse(deliveryRepository.findAll().isEmpty());
 
         mockMvc.perform(patch("/api/notifications/" + firstNotifId + "/read")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.read").value(true));
-
-        mockMvc.perform(post("/api/notifications/devices")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"e2e-fcm-token-123\",\"platform\":\"WEB\"}"))
-                .andExpect(status().isOk());
-        mockMvc.perform(post("/api/notifications/devices/unregister")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"e2e-fcm-token-123\"}"))
-                .andExpect(status().isNoContent());
 
         // Candidate dashboard reflects applied, saved, shortlisted, withdrawn, and activity.
         mockMvc.perform(get("/api/dashboard/candidate")

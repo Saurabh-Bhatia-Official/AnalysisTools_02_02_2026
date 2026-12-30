@@ -32,10 +32,9 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    // Existing accounts remain usable after the schema update. New registrations
-    // explicitly set this to false and must verify their email before login.
-    @Column(nullable = false, columnDefinition = "boolean default true")
-    private boolean emailVerified = true;
+    // Records an explicit verification event; registration does not verify email.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean emailVerified;
 
     @Column(name = "token_version", nullable = false, columnDefinition = "integer default 0")
     private int tokenVersion;

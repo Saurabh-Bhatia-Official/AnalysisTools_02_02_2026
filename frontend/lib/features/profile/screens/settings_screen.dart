@@ -102,7 +102,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final isAuthenticated = auth?.isAuthenticated == true;
     final prefsAsync = ref.watch(userPreferencesProvider);
     final prefs = prefsAsync.value;
-    final dispatchAsync = ref.watch(notificationDispatchStatusProvider);
 
     Future<void> updatePrefs(dynamic next) async {
       if (!isAuthenticated) return;
@@ -317,19 +316,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       activeThumbColor: AppColors.primaryGreen,
-                      title: const Text('Push Notifications Enabled'),
-                      subtitle: const Text(
-                        'Deliver alerts to your registered Firebase push devices.',
-                      ),
-                      value: prefs?.pushEnabled ?? true,
-                      onChanged: isAuthenticated && prefs != null
-                          ? (val) => updatePrefs(prefs.copyWith(pushEnabled: val))
-                          : null,
-                    ),
-                    const Divider(),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AppColors.primaryGreen,
                       title: const Text('Weekly Progress Digest'),
                       subtitle: const Text(
                         'Receive a weekly summary of ATS trends and applications.',
@@ -339,46 +325,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ? (val) => updatePrefs(prefs.copyWith(weeklyDigest: val))
                           : null,
                     ),
-                    if (isAuthenticated) ...[
-                      const Divider(),
-                      const SizedBox(height: 6),
-                      dispatchAsync.when(
-                        loading: () => const Text('Checking notification dispatch configuration...'),
-                        error: (_, _) => const Text('Could not check email/push dispatch status.'),
-                        data: (status) => Wrap(
-                          spacing: 10,
-                          runSpacing: 6,
-                          children: [
-                            Chip(
-                              avatar: Icon(
-                                status['emailConfigured'] == true
-                                    ? Icons.check_circle_outline
-                                    : Icons.info_outline,
-                                size: 16,
-                              ),
-                              label: Text(
-                                status['emailConfigured'] == true
-                                    ? 'SMTP email configured'
-                                    : 'SMTP email not configured',
-                              ),
-                            ),
-                            Chip(
-                              avatar: Icon(
-                                status['pushConfigured'] == true
-                                    ? Icons.check_circle_outline
-                                    : Icons.info_outline,
-                                size: 16,
-                              ),
-                              label: Text(
-                                status['pushConfigured'] == true
-                                    ? 'Firebase push configured'
-                                    : 'Firebase push not configured',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

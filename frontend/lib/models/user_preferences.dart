@@ -7,7 +7,6 @@ class UserPreferences {
     this.emailAlerts = true,
     this.jobMatchAlerts = true,
     this.weeklyDigest = false,
-    this.pushEnabled = true,
     this.updatedAt,
   });
 
@@ -17,7 +16,6 @@ class UserPreferences {
   final bool emailAlerts;
   final bool jobMatchAlerts;
   final bool weeklyDigest;
-  final bool pushEnabled;
   final DateTime? updatedAt;
 
   UserPreferences copyWith({
@@ -27,7 +25,6 @@ class UserPreferences {
     bool? emailAlerts,
     bool? jobMatchAlerts,
     bool? weeklyDigest,
-    bool? pushEnabled,
   }) => UserPreferences(
     profilePublic: profilePublic ?? this.profilePublic,
     showEmail: showEmail ?? this.showEmail,
@@ -35,7 +32,6 @@ class UserPreferences {
     emailAlerts: emailAlerts ?? this.emailAlerts,
     jobMatchAlerts: jobMatchAlerts ?? this.jobMatchAlerts,
     weeklyDigest: weeklyDigest ?? this.weeklyDigest,
-    pushEnabled: pushEnabled ?? this.pushEnabled,
     updatedAt: updatedAt,
   );
 
@@ -47,7 +43,6 @@ class UserPreferences {
         emailAlerts: json['emailAlerts'] as bool? ?? true,
         jobMatchAlerts: json['jobMatchAlerts'] as bool? ?? true,
         weeklyDigest: json['weeklyDigest'] as bool? ?? false,
-        pushEnabled: json['pushEnabled'] as bool? ?? true,
         updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? ''),
       );
 
@@ -58,6 +53,5 @@ class UserPreferences {
     'emailAlerts': emailAlerts,
     'jobMatchAlerts': jobMatchAlerts,
     'weeklyDigest': weeklyDigest,
-    'pushEnabled': pushEnabled,
   };
 }

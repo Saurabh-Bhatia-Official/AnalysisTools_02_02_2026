@@ -43,26 +43,6 @@ class AuthRepository {
     _requireMessage(data, 'Registration response');
   }
 
-  Future<void> verifyEmail({required String email, required String otp}) async {
-    _requireMessage(
-      await _api.post(
-        ApiEndpoints.verifyEmail,
-        data: {'email': email.trim(), 'otp': otp.trim()},
-      ),
-      'Email verification response',
-    );
-  }
-
-  Future<void> resendVerificationOtp({required String email}) async {
-    _requireMessage(
-      await _api.post(
-        ApiEndpoints.resendVerificationOtp,
-        data: {'email': email.trim()},
-      ),
-      'Verification resend response',
-    );
-  }
-
   Future<void> forgotPassword({required String email}) async {
     _requireMessage(
       await _api.post(

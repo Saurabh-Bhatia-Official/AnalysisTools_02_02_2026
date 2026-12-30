@@ -62,11 +62,10 @@ class NineMissingApisIntegrationTest {
         registry.add("spring.datasource.password", () -> "test-only");
         registry.add("jwt.secret", () -> TEST_JWT_SECRET);
         registry.add("app.encryption.secret", () -> TEST_ENCRYPTION_SECRET);
-        registry.add("app.notifications.dispatch-delay-ms", () -> "3600000");
     }
 
     @Test
-    void endorsesPreferencesRecruiterProfileAndDispatchStatusWorkEndToEnd() throws Exception {
+    void endorsesPreferencesAndRecruiterProfileWorkEndToEnd() throws Exception {
         User admin = createUser("nine-admin@example.com", "AdminPass!1", Role.ADMIN);
         User candidate = createUser("nine-cand@example.com", "CandPass!1", Role.CANDIDATE);
         User peer = createUser("nine-peer@example.com", "PeerPass!1", Role.CANDIDATE);
@@ -116,10 +115,9 @@ class NineMissingApisIntegrationTest {
         mockMvc.perform(put("/api/preferences")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"profilePublic\":false,\"showEmail\":false,\"allowEndorsements\":false,\"emailAlerts\":false,\"jobMatchAlerts\":true,\"weeklyDigest\":true,\"pushEnabled\":false}"))
+                .content("{\"profilePublic\":false,\"showEmail\":false,\"allowEndorsements\":false,\"emailAlerts\":false,\"jobMatchAlerts\":true,\"weeklyDigest\":true}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.allowEndorsements").value(false))
-                .andExpect(jsonPath("$.pushEnabled").value(false));
+                .andExpect(jsonPath("$.allowEndorsements").value(false));
         mockMvc.perform(get("/api/preferences").header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.weeklyDigest").value(true));
@@ -131,17 +129,6 @@ class NineMissingApisIntegrationTest {
         mockMvc.perform(delete("/api/endorsements/" + endorsementId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken))
                 .andExpect(status().isNoContent());
-
-        // 4. Dispatch status endpoint returns safe booleans only.
-        MvcResult statusRes = mockMvc.perform(get("/api/notifications/dispatch-status")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + candToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.emailConfigured").exists())
-                .andExpect(jsonPath("$.pushConfigured").exists())
-                .andReturn();
-        String statusJson = statusRes.getResponse().getContentAsString();
-        assertFalse(statusJson.toLowerCase().contains("password"));
-        assertFalse(statusJson.toLowerCase().contains("secret"));
 
         // 8. Recruiter & company counts on admin analytics.
         createJob(adminToken, "Senior Java Engineer", "Acme Corp");

@@ -83,20 +83,6 @@ public class AuthController {
 
     public record RefreshRequest(@jakarta.validation.constraints.NotBlank String refreshToken) { }
 
-    @PostMapping("/verify-email")
-    public ResponseEntity<ApiMessageResponse> verifyEmail(
-            @Valid @RequestBody OtpRequest request) {
-        return ResponseEntity.ok(accountRecoveryService.verifyEmail(
-                request.email(), request.otp()));
-    }
-
-    @PostMapping("/resend-verification-otp")
-    public ResponseEntity<ApiMessageResponse> resendVerificationOtp(
-            @Valid @RequestBody EmailRequest request) {
-        return ResponseEntity.ok(
-                accountRecoveryService.resendEmailVerification(request.email()));
-    }
-
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiMessageResponse> forgotPassword(
             @Valid @RequestBody EmailRequest request) {

@@ -6,11 +6,9 @@ import '../../features/authentication/providers/auth_provider.dart';
 import '../../features/job_matching/providers/jobs_provider.dart';
 import '../../features/notifications/providers/notifications_provider.dart';
 import '../../features/profile/providers/profile_provider.dart';
-import '../../repositories/repositories_provider.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
 import '../routing/app_routes.dart';
-import '../services/push_registration_service.dart';
 import '../utils/formatters.dart';
 import '../utils/responsive.dart';
 
@@ -186,75 +184,6 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   final TextEditingController _quickSearchController = TextEditingController();
-  bool _pushInitialized = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initPushIfNeeded());
-  }
-
-  void _initPushIfNeeded() {
-    if (_pushInitialized || !mounted) return;
-    final auth = ref.read(authProvider).value;
-    if (auth?.isAuthenticated != true) return;
-    _pushInitialized = true;
-    ref
-        .read(pushRegistrationServiceProvider)
-        .startListening(
-          onForegroundMessage: _handleForegroundPush,
-          onNotificationTap: _handleNotificationTap,
-        );
-  }
-
-  void _handleForegroundPush(PushNotificationPayload payload) {
-    if (!mounted) return;
-    ref.invalidate(unreadNotificationCountProvider);
-    ref.invalidate(notificationCenterProvider);
-    final title = payload.title?.trim();
-    final body = payload.body?.trim();
-    final text = [
-      if (title != null && title.isNotEmpty) title,
-      if (body != null && body.isNotEmpty) body,
-    ].join(': ');
-    if (text.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text),
-        action: SnackBarAction(
-          label: 'View',
-          onPressed: () => _handleNotificationTap(payload),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _handleNotificationTap(PushNotificationPayload payload) async {
-    if (!mounted) return;
-    ref.invalidate(unreadNotificationCountProvider);
-    ref.invalidate(notificationCenterProvider);
-    final type = payload.relatedEntityType;
-    final id = payload.relatedEntityId;
-    if (type == 'APPLICATION' && id != null && id.isNotEmpty) {
-      ref.invalidate(applicationHistoryProvider(id));
-      ref.invalidate(myApplicationsProvider);
-      context.push(AppRoutes.applicationHistory(id));
-      return;
-    }
-    if (type == 'JOB' && id != null && id.isNotEmpty) {
-      try {
-        final job = await ref.read(jobDetailsProvider(id).future);
-        if (!mounted) return;
-        context.push(AppRoutes.jobDetails, extra: job);
-        return;
-      } catch (_) {
-        // Fall through to notifications screen if job lookup fails.
-      }
-    }
-    if (mounted) {
-      context.go(AppRoutes.notifications);
-    }
-  }
 
   @override
   void dispose() {

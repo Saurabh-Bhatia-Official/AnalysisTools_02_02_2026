@@ -34,7 +34,6 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final JwtService jwtService;
-    private final AccountRecoveryService accountRecoveryService;
     private final LoginSessionService loginSessionService;
     private final LoginAttemptService loginAttemptService;
 
@@ -47,7 +46,6 @@ public class AuthService {
             AuthenticationManager authenticationManager,
             UserDetailsService userDetailsService,
             JwtService jwtService,
-            AccountRecoveryService accountRecoveryService,
             LoginSessionService loginSessionService,
             LoginAttemptService loginAttemptService) {
 
@@ -56,7 +54,6 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
-        this.accountRecoveryService = accountRecoveryService;
         this.loginSessionService = loginSessionService;
         this.loginAttemptService = loginAttemptService;
     }
@@ -102,10 +99,9 @@ public class AuthService {
         }
 
         User savedUser = userRepository.save(user);
-        accountRecoveryService.issueEmailVerification(savedUser);
 
         return new AuthResponse(
-                "Registration successful. Verify your email to continue.",
+                "Registration successful. You can now sign in.",
                 null,
                 savedUser.getId(),
                 savedUser.getName(),
@@ -142,12 +138,6 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
                         "Invalid email or password"));
-
-        if (!user.isEmailVerified()) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Verify your email address before signing in.");
-        }
 
         loginAttemptService.succeeded(email);
 

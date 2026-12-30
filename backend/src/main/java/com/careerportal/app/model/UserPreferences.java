@@ -33,9 +33,6 @@ public class UserPreferences {
     @Column(name = "weekly_digest", nullable = false)
     private boolean weeklyDigest = false;
 
-    @Column(name = "push_enabled", nullable = false)
-    private boolean pushEnabled = true;
-
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
@@ -60,7 +57,5 @@ public class UserPreferences {
     public void setJobMatchAlerts(boolean jobMatchAlerts) { this.jobMatchAlerts = jobMatchAlerts; }
     public boolean isWeeklyDigest() { return weeklyDigest; }
     public void setWeeklyDigest(boolean weeklyDigest) { this.weeklyDigest = weeklyDigest; }
-    public boolean isPushEnabled() { return pushEnabled; }
-    public void setPushEnabled(boolean pushEnabled) { this.pushEnabled = pushEnabled; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

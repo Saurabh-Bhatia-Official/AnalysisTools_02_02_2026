@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.Mockito.mock;
@@ -75,125 +74,6 @@ class AccountRecoveryServiceTest {
     }
 
     @Test
-    void emailVerificationAcceptsValidOtpAndMarksOtpUsed() {
-        AuthChallenge challenge = challenge(AuthChallengePurpose.EMAIL_VERIFICATION, "123456");
-        when(challengeRepository.findFirstByUser_IdAndPurposeOrderByCreatedAtDesc(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION)).thenReturn(Optional.of(challenge));
-
-        ApiMessageResponse response = service.verifyEmail(EMAIL, "123456");
-
-        assertTrue(user.isEmailVerified());
-        assertEquals(NOW, challenge.getUsedAt());
-        assertNotEquals("123456", challenge.getOtpHash());
-        assertTrue(response.message().contains("verified"));
-        verify(userRepository).save(user);
-    }
-
-    @Test
-    void incorrectOtpIsRejectedAndAttemptIsRecorded() {
-        AuthChallenge challenge = challenge(AuthChallengePurpose.EMAIL_VERIFICATION, "123456");
-        when(challengeRepository.findFirstByUser_IdAndPurposeOrderByCreatedAtDesc(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION)).thenReturn(Optional.of(challenge));
-
-        ResponseStatusException error = assertThrows(
-                ResponseStatusException.class, () -> service.verifyEmail(EMAIL, "000000"));
-
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        assertEquals(1, challenge.getAttempts());
-        assertFalse(user.isEmailVerified());
-    }
-
-    @Test
-    void expiredAndPreviouslyUsedOtpsAreRejected() {
-        AuthChallenge expired = challenge(AuthChallengePurpose.EMAIL_VERIFICATION, "123456");
-        expired.setExpiresAt(NOW.minusSeconds(1));
-        when(challengeRepository.findFirstByUser_IdAndPurposeOrderByCreatedAtDesc(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION)).thenReturn(Optional.of(expired));
-
-        ResponseStatusException expiredError = assertThrows(
-                ResponseStatusException.class, () -> service.verifyEmail(EMAIL, "123456"));
-        assertEquals(HttpStatus.BAD_REQUEST, expiredError.getStatusCode());
-
-        AuthChallenge used = challenge(AuthChallengePurpose.EMAIL_VERIFICATION, "123456");
-        used.setUsedAt(NOW.minusSeconds(1));
-        when(challengeRepository.findFirstByUser_IdAndPurposeOrderByCreatedAtDesc(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION)).thenReturn(Optional.of(used));
-        ResponseStatusException usedError = assertThrows(
-                ResponseStatusException.class, () -> service.verifyEmail(EMAIL, "123456"));
-        assertEquals(HttpStatus.BAD_REQUEST, usedError.getStatusCode());
-        assertEquals(expiredError.getReason(), usedError.getReason());
-    }
-
-    @Test
-    void otpVerificationStopsAfterMaximumAttempts() {
-        AuthChallenge challenge = challenge(AuthChallengePurpose.EMAIL_VERIFICATION, "123456");
-        challenge.setAttempts(4);
-        when(challengeRepository.findFirstByUser_IdAndPurposeOrderByCreatedAtDesc(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION)).thenReturn(Optional.of(challenge));
-
-        ResponseStatusException error = assertThrows(
-                ResponseStatusException.class, () -> service.verifyEmail(EMAIL, "000000"));
-
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        assertEquals("Incorrect or expired verification code.", error.getReason());
-        assertEquals(5, challenge.getAttempts());
-    }
-
-    @Test
-    void resendCooldownAndHourlyLimitAreEnforced() {
-        AuthChallenge recent = challenge(AuthChallengePurpose.EMAIL_VERIFICATION, "123456");
-        recent.setCreatedAt(NOW.minusSeconds(30));
-        when(challengeRepository.findFirstByUser_IdAndPurposeOrderByCreatedAtDesc(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION)).thenReturn(Optional.of(recent));
-
-        ApiMessageResponse cooldownResponse = service.resendEmailVerification(EMAIL);
-        assertTrue(cooldownResponse.message().contains("If the account needs verification"));
-        verify(emailService, never()).sendOtp(any(), any(), anyBoolean());
-
-        recent.setCreatedAt(NOW.minusMinutes(2));
-        when(challengeRepository.countByUser_IdAndPurposeAndResendTrueAndCreatedAtAfter(
-                7L, AuthChallengePurpose.EMAIL_VERIFICATION, NOW.minusHours(1))).thenReturn(5L);
-        ApiMessageResponse limitResponse = service.resendEmailVerification(EMAIL);
-        assertEquals(cooldownResponse.message(), limitResponse.message());
-    }
-
-    @Test
-    void emailVerificationResendDoesNotRevealAccountState() {
-        when(userRepository.findByEmailForUpdate("missing@example.com"))
-                .thenReturn(Optional.empty());
-        ApiMessageResponse activeAccountResponse = service.resendEmailVerification(EMAIL);
-        ApiMessageResponse missingAccountResponse =
-                service.resendEmailVerification("missing@example.com");
-
-        user.setEmailVerified(true);
-        ApiMessageResponse verifiedAccountResponse = service.resendEmailVerification(EMAIL);
-
-        assertEquals(activeAccountResponse.message(), missingAccountResponse.message());
-        assertEquals(activeAccountResponse.message(), verifiedAccountResponse.message());
-    }
-
-    @Test
-    void emailVerificationFailureDoesNotRevealAccountOrChallengeState() {
-        when(userRepository.findByEmailForUpdate("missing@example.com"))
-                .thenReturn(Optional.empty());
-        ResponseStatusException missing = assertThrows(
-                ResponseStatusException.class,
-                () -> service.verifyEmail("missing@example.com", "000000"));
-        ResponseStatusException wrongCode = assertThrows(
-                ResponseStatusException.class,
-                () -> service.verifyEmail(EMAIL, "000000"));
-
-        user.setEmailVerified(true);
-        ResponseStatusException alreadyVerified = assertThrows(
-                ResponseStatusException.class,
-                () -> service.verifyEmail(EMAIL, "000000"));
-
-        assertEquals(HttpStatus.BAD_REQUEST, missing.getStatusCode());
-        assertEquals(missing.getReason(), wrongCode.getReason());
-        assertEquals(missing.getReason(), alreadyVerified.getReason());
-    }
-
-    @Test
     void forgotPasswordReturnsSameGenericResponseForKnownAndUnknownEmail() {
         when(userRepository.findByEmailForUpdate("missing@example.com"))
                 .thenReturn(Optional.empty());
@@ -210,7 +90,7 @@ class AccountRecoveryServiceTest {
         assertEquals(existing.message(), missing.message());
         assertTrue(existing.message().contains("If the email address is registered"));
         ArgumentCaptor<String> otp = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendOtp(eq(EMAIL), otp.capture(), eq(true));
+        verify(emailService).sendPasswordResetOtp(eq(EMAIL), otp.capture());
         assertTrue(otp.getValue().matches("\\d{6}"));
         ArgumentCaptor<AuthChallenge> challenge = ArgumentCaptor.forClass(AuthChallenge.class);
         verify(challengeRepository).save(challenge.capture());

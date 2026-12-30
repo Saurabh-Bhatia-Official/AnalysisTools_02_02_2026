@@ -7,8 +7,6 @@ abstract final class ApiEndpoints {
   static const String currentUser = '/auth/me';
   static const String refresh = '/auth/refresh';
   static const String logout = '/auth/logout';
-  static const String verifyEmail = '/auth/verify-email';
-  static const String resendVerificationOtp = '/auth/resend-verification-otp';
   static const String forgotPassword = '/auth/forgot-password';
   static const String verifyResetOtp = '/auth/verify-reset-otp';
   static const String resendResetOtp = '/auth/resend-reset-otp';
@@ -70,12 +68,6 @@ abstract final class ApiEndpoints {
 
   // In-app notifications and job alert subscriptions
   static const String notifications = '/notifications';
-  static const String notificationDevices = '/notifications/devices';
-  static const String notificationDevicesUnregister =
-      '/notifications/devices/unregister';
-  static const String notificationDispatchStatus =
-      '/notifications/dispatch-status';
-  static String notificationDevice(String id) => '/notifications/devices/$id';
   static const String notificationUnreadCount = '/notifications/unread-count';
   static String notificationRead(String id) => '/notifications/$id/read';
   static const String notificationsReadAll = '/notifications/read-all';
